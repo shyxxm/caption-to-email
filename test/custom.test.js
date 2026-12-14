@@ -289,3 +289,83 @@ test('the form sign-off becomes a closing block, and a tampered role is dropped'
   assert.equal(last.role, 'closing');
   assert.equal(CB.normaliseDoc({ blocks: [{ type: 'text', role: '"><script>' }] }).blocks[0].role, '');
 });
+
+// ---------------------------------------------------------------------------
+// Columns
+// ---------------------------------------------------------------------------
+
+const docOf = blocks => ({ v: 1, kind: 'event', settings: CB.defaultSettings(), blocks });
+
+test('columns put two blocks side by side and stack them on phones', () => {
+  const c = CB.createBlock('columns');
+  c.cols[0][0].html = '<p>Left words</p>';
+  c.cols[1][0].html = '<p>Right words</p>';
+  const html = CB.buildCustom(theme, docOf([c]));
+  balanced(html);
+  assert.match(html, /<td class="stack" width="47.66%"[\s\S]*Left words[\s\S]*class="stack colgap"[\s\S]*<td class="stack" width="47.66%"[\s\S]*Right words/);
+  assert.match(html, /\.colgap \{ height:18px/, 'space between stacked columns on phones');
+  assert.doesNotMatch(html, /data-bid|data-parent/);
+
+  c.stack = false;
+  c.ratio = '2-1';
+  const side = CB.buildCustom(theme, docOf([c]));
+  assert.doesNotMatch(side, /class="stack/);
+  assert.match(side, /width="63\.48%"[\s\S]*width="31\.84%"/);
+});
+
+test('the phone rule for columns is only added when there are columns', () => {
+  assert.doesNotMatch(CB.buildCustom(theme, docOf([CB.createBlock('text', { html: '<p>Hi</p>' })])), /colgap/);
+});
+
+test('two buttons preset: two full-width buttons that stay side by side', () => {
+  const c = CB.createBlock('columns', CB.columnsPreset('buttons'));
+  c.cols[0][0].url = 'https://example.com/register';
+  c.cols[1][0].url = 'https://youtube.com/live';
+  const html = CB.buildCustom(theme, docOf([c]));
+  assert.equal((html.match(/class="btn" width="100%"/g) || []).length, 2);
+  assert.match(html, /REGISTER|Register[\s\S]*Watch live/);
+  assert.equal(c.stack, false);
+});
+
+test('an image in a column is sized to the column, never edge to edge', () => {
+  const c = CB.createBlock('columns');
+  c.cols[0] = [CB.childBlock('image', { src: 'https://example.com/a.jpg', bleed: true })];
+  const html = CB.buildCustom(theme, docOf([c]));
+  assert.match(html, /<img src="https:\/\/example.com\/a.jpg" width="244"/);
+});
+
+test('incomplete blocks inside columns are reported and left out; empty rows vanish', () => {
+  const c = CB.createBlock('columns');
+  c.cols[0] = [CB.childBlock('button', { label: 'Register', url: '' })];
+  c.cols[1] = [CB.childBlock('image', { src: '' })];
+  const found = CB.problems(docOf([c])).map(p => p.id);
+  assert.deepEqual(found, [c.cols[0][0].id, c.cols[1][0].id]);
+  assert.doesNotMatch(CB.buildCustom(theme, docOf([c])), /class="stack"/, 'a row with nothing to show is left out');
+});
+
+test('in the editor, blocks in columns are selectable and marked as children', () => {
+  const c = CB.createBlock('columns');
+  const html = CB.buildCustom(theme, docOf([c]), { editor: true });
+  assert.match(html, new RegExp('data-bid="' + c.cols[0][0].id + '" data-type="text" data-parent="1"'));
+  assert.match(html, new RegExp('data-bid="' + c.id + '" data-type="columns">'));
+});
+
+test('normaliseDoc keeps only column-friendly blocks in columns, and never nests columns', () => {
+  const raw = { blocks: [{ type: 'columns', cols: [
+    [{ type: 'text', html: '<p>ok</p>' }, { type: 'title', text: 'no' }, { type: 'columns', cols: [[], []] }],
+    'nonsense'
+  ] }] };
+  const doc = CB.normaliseDoc(raw);
+  assert.deepEqual(doc.blocks[0].cols.map(col => col.map(b => b.type)), [['text'], []]);
+  assert.ok(doc.blocks[0].cols[0][0].id);
+  balanced(CB.buildCustom(theme, doc));
+});
+
+test('duplicating columns gives every block inside a new id', () => {
+  const c = CB.createBlock('columns');
+  const copy = CB.cloneBlock(c);
+  assert.notEqual(copy.cols[0][0].id, c.cols[0][0].id);
+  assert.notEqual(copy.cols[1][0].id, c.cols[1][0].id);
+  copy.cols[0][0].html = '<p>changed</p>';
+  assert.equal(c.cols[0][0].html, '');
+});

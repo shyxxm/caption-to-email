@@ -35,8 +35,25 @@ const cs = {
 
 const frame = () => $('preview');
 const idoc = () => { try { return frame().contentDocument; } catch (e) { return null; } };
-const blockById = id => cs.doc && cs.doc.blocks.find(b => b.id === id);
+// Where a block lives: the top-level list, or one column of a columns block.
+function findLoc(id){
+  if (!cs.doc || !id) return null;
+  const top = cs.doc.blocks.findIndex(b => b.id === id);
+  if (top >= 0) return { list: cs.doc.blocks, index: top, block: cs.doc.blocks[top], parent: null, col: -1 };
+  for (const p of cs.doc.blocks){
+    if (p.type !== 'columns' || !Array.isArray(p.cols)) continue;
+    for (let c = 0; c < p.cols.length; c++){
+      const i = (p.cols[c] || []).findIndex(b => b.id === id);
+      if (i >= 0) return { list: p.cols[c], index: i, block: p.cols[c][i], parent: p, col: c };
+    }
+  }
+  return null;
+}
+const blockById = id => { const l = findLoc(id); return l && l.block; };
 const indexOf = id => cs.doc.blocks.findIndex(b => b.id === id);
+// The top-level block a block belongs to: itself, or its columns row.
+const rootId = id => { const l = findLoc(id); return l ? (l.parent ? l.parent.id : l.block.id) : null; };
+const COL_NAMES = ['Left column', 'Right column'];
 const typeName = b => CB.blockName(b);
 
 // ---------------------------------------------------------------------------
@@ -578,9 +595,12 @@ function positionOverlays(){
   if (el && !drag){
     const r = el.getBoundingClientRect();
     tools.hidden = false;
-    const idx = indexOf(cs.selected);
+    const loc = findLoc(cs.selected);
+    const idx = loc ? loc.index : -1;
     tools.querySelector('[data-tool="up"]').disabled = idx <= 0;
-    tools.querySelector('[data-tool="down"]').disabled = idx >= cs.doc.blocks.length - 1;
+    tools.querySelector('[data-tool="down"]').disabled = !loc || idx >= loc.list.length - 1;
+    // Blocks in a column move with the arrows; dragging is for whole rows.
+    tools.querySelector('[data-tool="drag"]').hidden = !!(loc && loc.parent);
     // Straddles the block's top edge, so it never sits on the block's own text.
     tools.style.top = Math.max(base.top + 4, base.top + r.top - tools.offsetHeight / 2) + 'px';
     tools.style.left = Math.max(4, Math.min(holder.clientWidth - tools.offsetWidth - 4, base.left + r.right - tools.offsetWidth - 6)) + 'px';
@@ -618,7 +638,7 @@ let drag = null;
 const handle = document.querySelector('#block-tools [data-tool="drag"]');
 
 handle.addEventListener('pointerdown', e => {
-  if (!cs.selected) return;
+  if (!cs.selected || indexOf(cs.selected) < 0) return;
   e.preventDefault();
   finishEdit();
   handle.setPointerCapture(e.pointerId);
@@ -633,7 +653,7 @@ handle.addEventListener('pointermove', e => {
   const y = e.clientY - fr.top;
   const doc = idoc();
   doc.querySelectorAll('.is-drop-before, .is-drop-after').forEach(el => el.classList.remove('is-drop-before', 'is-drop-after'));
-  const els = Array.from(doc.querySelectorAll('[data-bid]'));
+  const els = Array.from(doc.querySelectorAll('[data-bid]:not([data-parent])'));
   let to = els.length;
   for (let i = 0; i < els.length; i++){
     const r = els[i].getBoundingClientRect();
@@ -688,12 +708,14 @@ function moveBlockTo(id, to){
 }
 
 function moveBlock(id, delta){
-  const from = indexOf(id);
+  const loc = findLoc(id);
+  if (!loc) return;
+  const from = loc.index;
   const to = from + delta;
-  if (from < 0 || to < 0 || to >= cs.doc.blocks.length) return;
-  mutate(doc => {
-    const [b] = doc.blocks.splice(from, 1);
-    doc.blocks.splice(to, 0, b);
+  if (to < 0 || to >= loc.list.length) return;
+  mutate(() => {
+    const [b] = loc.list.splice(from, 1);
+    loc.list.splice(to, 0, b);
   });
   renderPanel();
   renderPreview();
@@ -701,11 +723,11 @@ function moveBlock(id, delta){
 }
 
 function duplicateBlock(id){
-  const from = indexOf(id);
-  if (from < 0) return;
-  const copy = CB.cloneBlock(cs.doc.blocks[from]);
+  const loc = findLoc(id);
+  if (!loc) return;
+  const copy = CB.cloneBlock(loc.block);
   if (cs.localImages[id]) cs.localImages[copy.id] = cs.localImages[id];
-  mutate(doc => doc.blocks.splice(from + 1, 0, copy));
+  mutate(() => loc.list.splice(loc.index + 1, 0, copy));
   cs.selected = copy.id;
   renderPanel();
   renderPreview();
@@ -713,15 +735,58 @@ function duplicateBlock(id){
 }
 
 function deleteBlock(id){
-  const from = indexOf(id);
-  if (from < 0) return;
-  const name = typeName(cs.doc.blocks[from]);
-  mutate(doc => doc.blocks.splice(from, 1));
-  const next = cs.doc.blocks[from] || cs.doc.blocks[from - 1];
+  const loc = findLoc(id);
+  if (!loc) return;
+  const name = typeName(loc.block);
+  mutate(() => loc.list.splice(loc.index, 1));
+  const next = loc.list[loc.index] || loc.list[loc.index - 1] || loc.parent;
   cs.selected = next ? next.id : null;
   renderPanel();
   renderPreview();
   S.showToast(name + ' removed. Press Undo to bring it back.');
+}
+
+function moveToOtherColumn(id){
+  const loc = findLoc(id);
+  if (!loc || !loc.parent) return;
+  const other = loc.parent.cols[1 - loc.col];
+  mutate(() => { const [b] = loc.list.splice(loc.index, 1); other.push(b); });
+  renderPanel();
+  renderPreview();
+}
+
+function swapColumns(id){
+  const b = blockById(id);
+  if (!b || b.type !== 'columns') return;
+  mutate(() => { b.cols.reverse(); if (b.ratio !== '1-1') b.ratio = b.ratio === '2-1' ? '1-2' : '2-1'; });
+  renderPanel();
+  renderPreview();
+}
+
+// Adds a block to the end of one column of a columns row.
+function addToColumn(parentId, col, type){
+  const p = blockById(parentId);
+  if (!p || p.type !== 'columns') return;
+  const block = CB.childBlock(type, p.cols[col].length ? { padTop: 14 } : null);
+  mutate(() => p.cols[col].push(block));
+  afterAdd(block, type);
+}
+
+function afterAdd(block, type){
+  // New text columns open with the left column ready to type in.
+  if (type === 'columns' && block.cols[0][0] && block.cols[0][0].type === 'text'){
+    block = block.cols[0][0];
+    type = 'text';
+  }
+  cs.selected = block.id;
+  cs.adding = false;
+  renderPanel();
+  renderPreview();
+  scrollPreviewTo(block.id);
+  // Text-like blocks open ready to type, so adding one is one click, not two.
+  if (EDIT_FIRST[type] && type !== 'button'){
+    setTimeout(() => { if (cs.selected === block.id && !cs.editing) startEdit(block.id, EDIT_FIRST[type]); }, 60);
+  }
 }
 
 const EDIT_FIRST = { title: 'text', heading: 'text', text: 'html', quote: 'html', story: 'headline', button: 'label' };
@@ -737,8 +802,17 @@ function addBlock(item){
     S.showToast('This email already has ' + (item.role === 'opening' ? 'an opening' : 'a closing') + ' — here it is.');
     return;
   }
-  const block = CB.createBlock(type, item.role ? { role: item.role } : null);
-  let at = cs.selected ? indexOf(cs.selected) + 1 : cs.doc.blocks.length;
+  // With a block in a column selected, the Add menu adds to that column.
+  const loc = findLoc(cs.selected);
+  if (loc && loc.parent && CB.CHILD_TYPES.includes(type) && !item.role){
+    const block = CB.childBlock(type, { padTop: 14 });
+    mutate(() => loc.list.splice(loc.index + 1, 0, block));
+    afterAdd(block, type);
+    return;
+  }
+  const block = CB.createBlock(type, Object.assign({}, item.role ? { role: item.role } : null, item.preset ? CB.columnsPreset(item.preset) : null));
+  const anchor = rootId(cs.selected);
+  let at = anchor ? indexOf(anchor) + 1 : cs.doc.blocks.length;
   // An opening belongs straight after the title; a closing at the very end.
   if (item.role === 'opening'){
     const title = cs.doc.blocks.findIndex(b => b.type === 'title');
@@ -749,15 +823,7 @@ function addBlock(item){
     block.html = closingText();
   }
   mutate(doc => doc.blocks.splice(at, 0, block));
-  cs.selected = block.id;
-  cs.adding = false;
-  renderPanel();
-  renderPreview();
-  scrollPreviewTo(block.id);
-  // Text-like blocks open ready to type, so adding one is one click, not two.
-  if (EDIT_FIRST[type] && type !== 'button'){
-    setTimeout(() => { if (cs.selected === block.id && !cs.editing) startEdit(block.id, EDIT_FIRST[type]); }, 60);
-  }
+  afterAdd(block, type);
 }
 
 // The form's sign-off if it has one, so a new closing already carries the name.
@@ -785,7 +851,7 @@ function localImageList(){
   return Object.keys(cs.localImages).map(key => {
     const t = imageTarget(key);
     if (!t || CB.imageUrl(t.b[t.prop])) return null;
-    const n = cs.doc.blocks.filter(x => x.type === t.b.type).indexOf(t.b) + 1;
+    const n = CB.allBlocks(cs.doc.blocks).filter(x => x.type === t.b.type).indexOf(t.b) + 1;
     return { key, name: (t.b.type === 'story' ? 'story-' : 'image-') + n, data: cs.localImages[key] };
   }).filter(Boolean);
 }
@@ -827,7 +893,7 @@ function scrollPreviewTo(id){
 
 function scrollRowIntoView(id){
   requestAnimationFrame(() => {
-    const row = document.querySelector('.cb-row[data-id="' + cssId(id) + '"]');
+    const row = document.querySelector('.cb-row[data-id="' + cssId(rootId(id) || id) + '"]');
     if (row) row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   });
 }
@@ -878,7 +944,8 @@ function renderBlockList(){
   }
   cs.doc.blocks.forEach((b, i) => {
     const row = document.createElement('div');
-    row.className = 'cb-row' + (b.id === cs.selected ? ' on' : '');
+    const open = b.id === rootId(cs.selected);
+    row.className = 'cb-row' + (open ? ' on' : '');
     row.dataset.id = b.id;
     row.draggable = true;
 
@@ -890,14 +957,14 @@ function renderBlockList(){
     const main = document.createElement('button');
     main.type = 'button';
     main.className = 'cb-main';
-    main.setAttribute('aria-expanded', String(b.id === cs.selected));
+    main.setAttribute('aria-expanded', String(open));
     const kind = document.createElement('b');
     kind.textContent = typeName(b);
     const sum = document.createElement('span');
     sum.className = 'cb-sum';
     sum.textContent = CB.summary(b);
     main.append(kind, sum);
-    main.onclick = () => select(b.id, { toggle: true });
+    main.onclick = () => select(b.id, { toggle: b.id === cs.selected });
 
     const actions = document.createElement('span');
     actions.className = 'cb-actions';
@@ -942,7 +1009,7 @@ function renderBlockList(){
     });
 
     list.appendChild(row);
-    if (b.id === cs.selected){
+    if (open){
       const settings = document.createElement('div');
       settings.className = 'cb-settings';
       settings.id = 'cs-settings';
@@ -952,19 +1019,26 @@ function renderBlockList(){
 }
 
 function updateRowSummary(b){
-  const row = document.querySelector('.cb-row[data-id="' + cssId(b.id) + '"] .cb-sum');
-  if (row) row.textContent = CB.summary(b);
+  const root = blockById(rootId(b.id)) || b;
+  const row = document.querySelector('.cb-row[data-id="' + cssId(root.id) + '"] .cb-sum');
+  if (row) row.textContent = CB.summary(root);
 }
 
 function renderAddGrid(){
   const btn = $('cs-add');
   btn.setAttribute('aria-expanded', String(cs.adding));
-  btn.textContent = cs.adding ? 'Close' : (cs.selected ? '+ Add a block below the selected one' : '+ Add a block');
+  const loc = findLoc(cs.selected);
+  const inColumn = !!(loc && loc.parent);
+  btn.textContent = cs.adding ? 'Close' : inColumn ? '+ Add to this column' : (cs.selected ? '+ Add a block below the selected one' : '+ Add a block');
   const grid = $('cs-add-grid');
   grid.hidden = !cs.adding;
   grid.replaceChildren();
   if (!cs.adding) return;
-  [['Common', CB.ADD_MENU.common], ['More', CB.ADD_MENU.more]].forEach(([label, items]) => {
+  const fits = t => !inColumn || (CB.CHILD_TYPES.includes(t.type) && !t.role);
+  const groups = inColumn
+    ? [[COL_NAMES[loc.col], CB.ADD_MENU.common.concat(CB.ADD_MENU.more).filter(fits)]]
+    : [['Common', CB.ADD_MENU.common], ['More', CB.ADD_MENU.more]];
+  groups.forEach(([label, items]) => {
     const head = document.createElement('p');
     head.className = 'cs-add-label';
     head.textContent = label;
@@ -1316,7 +1390,54 @@ const STYLE_HINT = 'Select words in the preview to style just those; with nothin
 const ALIGN3 = [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']];
 const INK_KEYS = ['ink', 'body', 'accent', 'link', 'muted', 'quoteAttr'];
 
+// A column's contents as small rows: click one to edit it, or add another.
+function columnCtl(b, col){
+  const wrap = document.createElement('div');
+  wrap.className = 'cs-col';
+  (b.cols[col] || []).forEach(c => {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'cs-col-item';
+    const kind = document.createElement('b');
+    kind.textContent = typeName(c);
+    const sum = document.createElement('span');
+    sum.textContent = CB.summary(c);
+    item.append(kind, sum);
+    item.onclick = () => select(c.id);
+    wrap.appendChild(item);
+  });
+  if (!(b.cols[col] || []).length){
+    const empty = document.createElement('p');
+    empty.className = 'hint';
+    empty.textContent = 'Empty.';
+    wrap.appendChild(empty);
+  }
+  const addRow = document.createElement('div');
+  addRow.className = 'cs-col-add';
+  const label = document.createElement('span');
+  label.textContent = 'Add:';
+  addRow.appendChild(label);
+  [['text', 'Text'], ['heading', 'Heading'], ['button', 'Button'], ['image', 'Image'], ['list', 'List'], ['divider', 'Line'], ['spacer', 'Space']].forEach(([type, name]) => {
+    const a = document.createElement('button');
+    a.type = 'button';
+    a.className = 'link-btn';
+    a.textContent = name;
+    a.onclick = () => addToColumn(b.id, col, type);
+    addRow.appendChild(a);
+  });
+  wrap.appendChild(addRow);
+  return wrap;
+}
+
 const SETTINGS = {
+  columns(b, add){
+    add(note('Click anything in a column, in the preview or below, to edit it.'));
+    add(fld('Widths', segCtl(b, 'ratio', [['1-1', 'Equal'], ['2-1', 'Wide left'], ['1-2', 'Wide right']])));
+    add(pair(fld('Line up', segCtl(b, 'valign', [['top', 'Top'], ['middle', 'Middle']])), fld('Gap', rangeCtl(b, 'gap', 0, 60, ' px'))));
+    add(fld('On phones', segCtl(b, 'stack', [[true, 'Stack'], [false, 'Side by side']]), 'Stacking puts the right column under the left on narrow screens.'));
+    add(fld(COL_NAMES[0], columnCtl(b, 0)));
+    add(fld(COL_NAMES[1], columnCtl(b, 1)));
+  },
   title(b, add){
     add(note('Click the title in the preview to edit it in place.'));
     add(fld('Small line above', textCtl(b, 'eyebrow', { placeholder: 'Announcement · All welcome' })));
@@ -1359,14 +1480,14 @@ const SETTINGS = {
     add(fld('Button colour', colorCtl(b, 'color', ['accent', 'ink', 'link', 'quoteAttr', 'footerBg'], 'accent')));
     add(fld('Text colour', colorCtl(b, 'textColor', ['accentText', 'ink', 'cardBg'], 'accentText')));
   },
-  image(b, add){
+  image(b, add, o){
     add(fld('Image URL', imageCtl(b, 'src', b.id), 'Upload in Mailchimp’s Content Studio and paste the hosted link. Local previews are never exported.'));
     add(fld('Description (alt text)', textCtl(b, 'alt', { placeholder: 'Kārtikā Pūjā poster' })));
     const link = textCtl(b, 'link', { type: 'url', placeholder: 'https:// (optional)' });
     const old = link.oninput; link.oninput = () => { old(); renderProblems(); };
     add(fld('Link when tapped', link));
-    add(fld('Edge to edge', toggleCtl(b, 'bleed', 'Fill the full email width', { rebuild: true })));
-    if (!b.bleed){
+    if (!(o && o.child)) add(fld('Edge to edge', toggleCtl(b, 'bleed', 'Fill the full email width', { rebuild: true })));
+    if (!b.bleed || (o && o.child)){
       add(fld('Width', rangeCtl(b, 'width', 20, 100, '%')));
       add(fld('Alignment', segCtl(b, 'align', ALIGN3)));
     }
@@ -1421,18 +1542,35 @@ function renderSettings(){
   holder.replaceChildren();
   if (!b) return;
   const add = el => holder.appendChild(el);
-  SETTINGS[b.type](b, add);
+  const loc = findLoc(b.id);
+  const child = !!(loc && loc.parent);
+  if (child){
+    const crumb = document.createElement('div');
+    crumb.className = 'cs-crumb';
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'link-btn';
+    back.textContent = '← Columns';
+    back.onclick = () => select(loc.parent.id);
+    const where = document.createElement('span');
+    where.textContent = COL_NAMES[loc.col] + ' · ' + typeName(b);
+    crumb.append(back, where);
+    add(crumb);
+  }
+  SETTINGS[b.type](b, add, { child });
 
   if (b.type !== 'spacer'){
     const spacing = document.createElement('div');
     spacing.className = 'cb-group';
     spacing.appendChild(pair(fld('Space above', rangeCtl(b, 'padTop', 0, 80, ' px')), fld('Space below', rangeCtl(b, 'padBottom', 0, 80, ' px'))));
-    spacing.appendChild(fld('Background', bgCtl(b)));
+    if (!child) spacing.appendChild(fld('Background', bgCtl(b)));
     add(spacing);
   }
 
   const actions = document.createElement('div');
   actions.className = 'row cb-block-actions';
+  if (child) actions.append(S.tinyBtn(loc.col === 0 ? 'Move to right column' : 'Move to left column', () => moveToOtherColumn(b.id)));
+  if (b.type === 'columns') actions.append(S.tinyBtn('Swap columns', () => swapColumns(b.id)));
   actions.append(
     S.tinyBtn('Duplicate', () => duplicateBlock(b.id)),
     S.tinyBtn('Delete', () => deleteBlock(b.id))

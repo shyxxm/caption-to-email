@@ -32,7 +32,7 @@ Then open <http://localhost:4321>. There is nothing to install — no dependenci
 no build step, no API key.
 
 ```
-npm test          # 170 tests, the handoff captions plus real regression captions
+npm test          # 178 tests, the handoff captions plus real regression captions
 ```
 
 ## Deploying to Vercel
@@ -297,9 +297,18 @@ Design decisions:
   as plain text. Every value read from storage is re-validated at render time
   (hex colours, clamped sizes, known fonts and alignments only).
 
-Not built yet (the agreed phase 2): two-column rows, saved reusable templates
-with file import/export, per-block "hide on mobile", and a suggested subject
-line written from the custom layout's content. "Track campaign links"
+**Columns.** A `columns` block holds two lists of blocks (`cols`), limited to
+`CHILD_TYPES` (text, heading, button, image, list, divider, spacer), so rows
+never nest. It renders as two percentage-width cells with a gap cell; on phones
+the shell's `.stack` rule stacks them, and a small extra style (added only when
+a row has columns) puts space between them. A row can opt out of stacking.
+Blocks inside columns are selected, edited and moved like any other, except that
+dragging is for whole rows; the arrows and "Move to … column" move them within
+and between columns.
+
+Not built yet: saved reusable templates with file import/export, per-block
+"hide on mobile", and a suggested subject line written from the custom
+layout's content. "Track campaign links"
 applies to the form email only.
 
 ## Create draft: Mailchimp drafts from the studio
@@ -350,7 +359,7 @@ three lines in `.env` (never committed) and run `npm start`.
 | `src/mailchimp.js`, `api/mailchimp.js` | Create draft's server side: the password check and the only Mailchimp calls allowed. `api/` is the Vercel function; `server.js` serves the same route locally. |
 | `src/llm-refine.js` | Optional, dormant. See below. |
 | `server.js` | Static server, zero dependencies. |
-| `test/` | 170 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize and `mailchimp.test.js` covers Create draft against a fake Mailchimp. |
+| `test/` | 178 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize and `mailchimp.test.js` covers Create draft against a fake Mailchimp. |
 
 ### Editing the reference data
 

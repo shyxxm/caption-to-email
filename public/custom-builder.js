@@ -45,8 +45,13 @@ const BLOCK_TYPES = [
   { type:'story',     name:'Story',          note:'Newsletter item: image, headline, text, link' },
   { type:'documents', name:'PDF documents',  note:'Links to hosted PDFs' },
   { type:'divider',   name:'Divider',        note:'A line between sections' },
-  { type:'spacer',    name:'Space',          note:'Empty vertical space' }
+  { type:'spacer',    name:'Space',          note:'Empty vertical space' },
+  { type:'columns',   name:'Columns',        note:'Two columns side by side' }
 ];
+
+// What a column can hold. Wide or structural blocks (titles, details, stories,
+// PDFs, other columns) stay full width.
+const CHILD_TYPES = ['text', 'heading', 'button', 'image', 'list', 'divider', 'spacer'];
 
 // The Add menu. Opening and closing are text blocks with a fixed place: the
 // opening goes straight after the title, the closing at the very end.
@@ -57,6 +62,8 @@ const ADD_MENU = {
     { key:'heading', type:'heading', name:'Heading', note:'A section heading' },
     { key:'button',  type:'button',  name:'Button',  note:'A link people tap' },
     { key:'image',   type:'image',   name:'Image',   note:'Poster or photo' },
+    { key:'columns', type:'columns', name:'Columns', note:'Two texts side by side' },
+    { key:'buttons', type:'columns', preset:'buttons', name:'Two buttons', note:'Side by side' },
     { key:'closing', type:'text', role:'closing', name:'Closing', note:'Sign-off at the end' }
   ],
   more: ['title', 'details', 'list', 'quote', 'story', 'documents', 'divider', 'spacer']
@@ -81,8 +88,35 @@ const DEFAULTS = {
   story:     () => ({ headline:'', html:'', imageSrc:'', linkLabel:'', linkUrl:'', numbered:true, rule:true, padTop:26, padBottom:26 }),
   documents: () => ({ title:'Documents', items:[{ title:'', url:'' }], padTop:28, padBottom:0 }),
   divider:   () => ({ variant:'full', thickness:1, color:'', padTop:24, padBottom:0 }),
-  spacer:    () => ({ height:24 })
+  spacer:    () => ({ height:24 }),
+  columns:   () => ({ ratio:'1-1', gap:24, valign:'top', stack:true, cols:[[childBlock('text')], [childBlock('text')]], padTop:24, padBottom:0 })
 };
+
+// A block made to sit in a column: no space above the first one, and no
+// background of its own (the row has one).
+function childBlock(type, props){
+  // A button fills its column: a fitted one can be wider than a narrow column.
+  const fit = type === 'button' ? { width:'full' } : {};
+  return createBlock(type, Object.assign({ padTop:0, padBottom:0 }, fit, props || {}));
+}
+
+// Every block in reading order, column contents included.
+function allBlocks(blocks){
+  const out = [];
+  (blocks || []).forEach(b => {
+    if (!b) return;
+    out.push(b);
+    if (b.type === 'columns' && Array.isArray(b.cols)) b.cols.forEach(col => (col || []).forEach(c => c && out.push(c)));
+  });
+  return out;
+}
+
+function columnsPreset(preset){
+  if (preset === 'buttons'){
+    return { stack:false, cols:[[childBlock('button', { label:'Register', align:'center', width:'full' })], [childBlock('button', { label:'Watch live', align:'center', width:'full' })]] };
+  }
+  return null;
+}
 
 let idCounter = 0;
 function newId(){
@@ -365,8 +399,9 @@ ${rows.join('\n')}
     const url = imageUrl(b.src);
     const preview = ctx.editor || ctx.preview ? (url || (ctx.localImages && ctx.localImages[b.id]) || '') : url;
     const align = pick(b.align, ['left', 'center', 'right'], 'center');
-    const pct = b.bleed ? 100 : num(b.width, 20, 100, 100);
-    const px = b.bleed ? 600 : Math.round(512 * pct / 100);
+    const pct = b.bleed && !ctx.inColumn ? 100 : num(b.width, 20, 100, 100);
+    const bleed = b.bleed && !ctx.inColumn;
+    const px = bleed ? 600 : Math.round((ctx.width || 512) * pct / 100);
     if (!preview){
       if (!ctx.editor) return '';
       return `        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
@@ -486,8 +521,49 @@ ${rows}
   spacer(b){
     const h = num(b.height, 4, 120, 24);
     return `        <div style="height:${h}px; line-height:${h}px; font-size:0;">&nbsp;</div>`;
+  },
+
+  // Two table cells side by side; on phones they stack (the shell's .stack
+  // rule) unless the row says to keep them side by side. Widths are
+  // percentages so the row also fits the narrower phone padding.
+  columns(b, t, ctx){
+    const cols = (Array.isArray(b.cols) ? b.cols : []).slice(0, 2);
+    while (cols.length < 2) cols.push([]);
+    const gap = num(b.gap, 0, 60, 24);
+    const ratio = pick(b.ratio, ['1-1', '2-1', '1-2'], '1-1');
+    const share = { '1-1': [1, 1], '2-1': [2, 1], '1-2': [1, 2] }[ratio];
+    const inner = 512 - gap;
+    const px = share.map(n => Math.round(inner * n / (share[0] + share[1])));
+    const pct = px.map(w => +(w / 512 * 100).toFixed(2));
+    const gapPct = +(100 - pct[0] - pct[1]).toFixed(2);
+    const valign = pick(b.valign, ['top', 'middle'], 'top');
+    const stack = b.stack !== false;
+    const cells = cols.map((col, i) => {
+      const cctx = Object.assign({}, ctx, { inColumn: true, width: px[i] });
+      const rows = (col || []).filter(c => c && CHILD_TYPES.includes(c.type)).map(c => renderBlock(c, t, cctx)).join('');
+      if (!rows && !ctx.editor) return '';
+      return rows || `    <tr><td>${editorHint(t, 'Empty column — add a block in the panel')}</td></tr>\n`;
+    });
+    if (!ctx.editor && !cells[0] && !cells[1]) return '';
+    const cell = (i) => `          <td${stack ? ' class="stack"' : ''} width="${pct[i]}%" valign="${valign}" style="width:${pct[i]}%; vertical-align:${valign};">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
+${cells[i] || '    <tr><td>&nbsp;</td></tr>\n'}            </table>
+          </td>`;
+    return `        <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"><tr>
+${cell(0)}
+          <td${stack ? ' class="stack colgap"' : ''} width="${gapPct}%" style="width:${gapPct}%; font-size:0; line-height:0;">&nbsp;</td>
+${cell(1)}
+        </tr></table>`;
   }
 };
+
+// Space between stacked columns on phones; only added when a row has columns.
+const COLUMNS_CSS = `<style type="text/css">
+  @media only screen and (max-width:620px) {
+    .colgap { height:18px !important; line-height:18px !important; }
+  }
+</style>
+`;
 
 function noteOnly(b, t){
   const note = String(b.note || '').trim();
@@ -513,14 +589,15 @@ function renderBlock(b, t, ctx){
   if (!inner) return '';
   const top = b.type === 'spacer' ? 0 : num(b.padTop, 0, 120, 0);
   const bottom = b.type === 'spacer' ? 0 : num(b.padBottom, 0, 120, 0);
-  const bg = blockBg(b, t);
-  const bleed = b.type === 'image' && b.bleed;
-  const x = bleed ? 0 : 44;
+  const child = !!ctx.inColumn;
+  const bg = child ? '' : blockBg(b, t);
+  const bleed = b.type === 'image' && b.bleed && !child;
+  const x = bleed || child ? 0 : 44;
   const align = b.type === 'image' || b.type === 'button' || b.type === 'title'
     ? ` align="${pick(b.align, ['left', 'center', 'right'], 'center')}"` : '';
   const ruleBelow = b.type === 'story' && b.rule !== false ? ` border-bottom:1px solid ${t.border};` : '';
   return `    <tr>
-      <td${bleed ? '' : ' class="px"'}${align}${bg ? ` bgcolor="${bg}"` : ''} style="padding:${top}px ${x}px ${bottom}px ${x}px;${bg ? ` background-color:${bg};` : ''}${ruleBelow}"${ctx.editor ? ` data-bid="${attrEsc(b.id)}" data-type="${b.type}"` : ''}>
+      <td${bleed || child ? '' : ' class="px"'}${align}${bg ? ` bgcolor="${bg}"` : ''} style="padding:${top}px ${x}px ${bottom}px ${x}px;${bg ? ` background-color:${bg};` : ''}${ruleBelow}"${ctx.editor ? ` data-bid="${attrEsc(b.id)}" data-type="${b.type}"${child ? ' data-parent="1"' : ''}` : ''}>
 ${inner}
       </td>
     </tr>
@@ -569,6 +646,7 @@ function buildCustom(theme, doc, opts){
   body += `    <tr><td style="font-size:0; line-height:0; height:36px;" height="36">&nbsp;</td></tr>\n\n`;
 
   let html = EB.shellHead(t, { logoUrl: settings.logoUrl, preheader: settings.preheader }) + body + EB.shellFooter(t);
+  if (blocks.some(b => b && b.type === 'columns')) html = html.replace('</head>', COLUMNS_CSS + '</head>');
   if (ctx.editor) html = html.replace('</head>', EDITOR_CSS + '</head>');
   return html;
 }
@@ -581,7 +659,7 @@ function problems(doc, opts){
   const local = (opts && opts.localImages) || {};
   const out = [];
   let imageNo = 0;
-  ((doc && doc.blocks) || []).forEach(b => {
+  allBlocks(doc && doc.blocks).forEach(b => {
     const story = '“' + (summary(b) || 'Story') + '”';
     if (b.type === 'image') imageNo += 1;
     if (b.type === 'image' && !imageUrl(b.src)){
@@ -747,17 +825,28 @@ function newsletterDoc(){
 
 // Duplicates keep every setting but get a fresh id.
 function cloneBlock(b){
-  return Object.assign(JSON.parse(JSON.stringify(b)), { id: newId() });
+  const copy = Object.assign(JSON.parse(JSON.stringify(b)), { id: newId() });
+  if (copy.type === 'columns' && Array.isArray(copy.cols)){
+    copy.cols = copy.cols.map(col => (col || []).map(c => Object.assign(c, { id: newId() })));
+  }
+  return copy;
 }
 
 // Repairs a document loaded from storage: unknown blocks go, missing props are
 // filled from the defaults, so an older save never breaks the renderer.
 function normaliseDoc(raw){
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.blocks)) return null;
-  const blocks = raw.blocks
-    .filter(b => b && DEFAULTS[b.type])
-    .map(b => Object.assign({ bg:'' }, DEFAULTS[b.type](), b, { id: typeof b.id === 'string' && b.id ? b.id : newId() }))
-    .map(b => (b.type === 'text' && !ROLE_NAMES[b.role] ? Object.assign(b, { role: '' }) : b));
+  const fix = (b, allowed) => {
+    if (!b || !DEFAULTS[b.type] || (allowed && !allowed.includes(b.type))) return null;
+    const out = Object.assign({ bg:'' }, DEFAULTS[b.type](), b, { id: typeof b.id === 'string' && b.id ? b.id : newId() });
+    if (out.type === 'text' && !ROLE_NAMES[out.role]) out.role = '';
+    if (out.type === 'columns'){
+      const cols = Array.isArray(b.cols) ? b.cols : [];
+      out.cols = [0, 1].map(i => (Array.isArray(cols[i]) ? cols[i] : []).map(c => fix(c, CHILD_TYPES)).filter(Boolean).map(c => Object.assign(c, { bg:'' })));
+    }
+    return out;
+  };
+  const blocks = raw.blocks.map(b => fix(b)).filter(Boolean);
   return {
     v: 1,
     kind: raw.kind === 'newsletter' ? 'newsletter' : 'event',
@@ -782,12 +871,13 @@ function summary(b){
     case 'documents': { const n = (b.items || []).filter(d => d && d.title).length; return n ? n + (n === 1 ? ' document' : ' documents') : 'No documents yet'; }
     case 'divider': return b.variant === 'short' ? 'Short rule' : 'Full-width line';
     case 'spacer': return num(b.height, 4, 120, 24) + ' px';
+    case 'columns': return (b.cols || []).map(col => (col || []).map(c => blockName(c)).join(', ') || 'empty').join('  |  ');
     default: return '';
   }
 }
 
 const api = {
-  FONTS, BLOCK_TYPES, ADD_MENU, blockName, createBlock, cloneBlock, defaultSettings, buildCustom, problems,
+  FONTS, BLOCK_TYPES, CHILD_TYPES, ADD_MENU, blockName, createBlock, childBlock, columnsPreset, allBlocks, cloneBlock, defaultSettings, buildCustom, problems,
   fromContent, newsletterDoc, normaliseDoc, summary,
   sanitizeRich, richToPlain, plainToRich, richIsEmpty, safeHref, imageUrl
 };
