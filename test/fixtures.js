@@ -140,7 +140,7 @@ We look forward to your in-person attendance at the AGM.
 
 Thank you
 
-Mr V Shana Babu
+Mr A Ravi Kumar
 Secretary&#x20;
 Amriteswari Society`;
 

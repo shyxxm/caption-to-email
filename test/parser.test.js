@@ -356,7 +356,7 @@ test('H: parses an AGM notice as a formal notice email', () => {
 test('H: keeps the formal secretary signoff and reports no omitted text', () => {
   const r = parse(F.H);
   assert.equal(r.fields.signoffLead, 'Thank you');
-  assert.equal(r.fields.signoff, 'Mr V Shana Babu\nSecretary\nAmriteswari Society');
+  assert.equal(r.fields.signoff, 'Mr A Ravi Kumar\nSecretary\nAmriteswari Society');
   assert.deepEqual(r.unusedText, []);
   assert.ok(!r.warnings.some(w => w.code === 'UNUSED_TEXT'));
 });
@@ -369,7 +369,7 @@ test('H: notice layout has no poster placeholder and accepts a PDF CTA link', ()
   assert.doesNotMatch(html, /mc:edit="poster"/);
   assert.match(html, /href="https:\/\/mcusercontent\.com\/example\/agm-notice\.pdf"/);
   assert.match(html, />View AGM notice<\/a>/);
-  assert.match(html, /Thank you<br \/><span[^>]*>Mr V Shana Babu<br \/>Secretary<br \/>Amriteswari Society<\/span>/);
+  assert.match(html, /Thank you<br \/><span[^>]*>Mr A Ravi Kumar<br \/>Secretary<br \/>Amriteswari Society<\/span>/);
 });
 
 // ---------------------------------------------------------------------------
