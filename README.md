@@ -32,7 +32,7 @@ Then open <http://localhost:4321>. There is nothing to install — no dependenci
 no build step, no API key.
 
 ```
-npm test          # 169 tests, the handoff captions plus real regression captions
+npm test          # 170 tests, the handoff captions plus real regression captions
 ```
 
 ## Deploying to Vercel
@@ -326,7 +326,7 @@ Settings, in Vercel → Settings → Environment Variables (Production), then re
 |---|---|
 | `MAILCHIMP_API_KEY` | A key from Mailchimp → Profile → Extras → API keys, ending in `-us21` or similar. Make one just for the studio so it can be revoked alone. |
 | `STUDIO_PASSWORD` | At least 12 characters. Asked for once per browser. |
-| `MAILCHIMP_TEST_EMAIL` | Where "Send me a test" goes. |
+| `MAILCHIMP_TEST_EMAIL` | Where "Send me a test" goes: one address, or several separated by commas (up to 10). |
 
 Without them, the button explains that the connection is private and points to
 Copy for Mailchimp, so the public site stays a safe demo. Locally, put the same
@@ -350,7 +350,7 @@ three lines in `.env` (never committed) and run `npm start`.
 | `src/mailchimp.js`, `api/mailchimp.js` | Create draft's server side: the password check and the only Mailchimp calls allowed. `api/` is the Vercel function; `server.js` serves the same route locally. |
 | `src/llm-refine.js` | Optional, dormant. See below. |
 | `server.js` | Static server, zero dependencies. |
-| `test/` | 169 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize and `mailchimp.test.js` covers Create draft against a fake Mailchimp. |
+| `test/` | 170 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize and `mailchimp.test.js` covers Create draft against a fake Mailchimp. |
 
 ### Editing the reference data
 

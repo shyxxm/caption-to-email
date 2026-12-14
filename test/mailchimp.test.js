@@ -5,7 +5,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { handle, config, maskEmail, imageKind } = require('../src/mailchimp.js');
+const { handle, config, maskEmail, maskEmails, imageKind } = require('../src/mailchimp.js');
 
 // Assembled at run time so the source holds nothing shaped like a real key.
 const KEY = ['f'.repeat(32), 'us21'].join('-');
@@ -165,6 +165,17 @@ test('the key never appears in an answer, and a refused key is not mistaken for 
   assert.ok(!JSON.stringify(out.body).includes(KEY));
   assert.match(out.body.error, /MAILCHIMP_API_KEY/);
   assert.match(mc.calls[0].headers.Authorization, /^Basic /);
+});
+
+test('several test addresses, separated by commas, all get the test; junk is ignored', async () => {
+  const env = Object.assign({}, ENV, { MAILCHIMP_TEST_EMAIL: 'owner@example.com, helper@example.org ,not-an-email' });
+  assert.deepEqual(config(env).testEmails, ['owner@example.com', 'helper@example.org']);
+  const mc = fakeMailchimp();
+  const out = await run({ action: 'test', password: PASSWORD, body: { id: 'new456abc0' } }, env, mc);
+  assert.equal(out.status, 200);
+  assert.deepEqual(mc.calls.find(c => c.path.endsWith('/actions/test')).body.test_emails, ['owner@example.com', 'helper@example.org']);
+  assert.equal(out.body.sentTo, 'ow•••@example.com and 1 other');
+  assert.equal(maskEmails(['a@b.co', 'c@d.co', 'e@f.co']), 'a•••@b.co and 2 others');
 });
 
 test('maskEmail hides most of the address', () => {

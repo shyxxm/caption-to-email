@@ -17,7 +17,8 @@
 // Settings (Vercel → Settings → Environment Variables, or .env locally):
 //   MAILCHIMP_API_KEY     the key, ending in -us21 or similar
 //   STUDIO_PASSWORD       at least 12 characters
-//   MAILCHIMP_TEST_EMAIL  where "Send a test" goes; the browser cannot change it
+//   MAILCHIMP_TEST_EMAIL  where "Send me a test" goes: one address, or several
+//                         separated by commas. The browser cannot change it.
 
 const crypto = require('node:crypto');
 
@@ -29,14 +30,17 @@ const WRONG_PASSWORD_DELAY = 1200;
 function config(env){
   const key = String(env.MAILCHIMP_API_KEY || '').trim();
   const password = String(env.STUDIO_PASSWORD || '');
-  const testEmail = String(env.MAILCHIMP_TEST_EMAIL || '').trim();
+  // One address or several, separated by commas. Anything that isn't an
+  // email address is ignored rather than passed to Mailchimp.
+  const testEmails = String(env.MAILCHIMP_TEST_EMAIL || '').split(/[,;\s]+/)
+    .map(e => e.trim()).filter(e => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)).slice(0, 10);
   const dc = (/-([a-z]+\d+)$/.exec(key) || [])[1] || '';
   let problem = '';
   if (!key) problem = 'MAILCHIMP_API_KEY is not set.';
   else if (!dc) problem = 'MAILCHIMP_API_KEY does not end in a server code such as -us21.';
   else if (!password) problem = 'STUDIO_PASSWORD is not set.';
   else if (password.length < MIN_PASSWORD) problem = 'STUDIO_PASSWORD must be at least ' + MIN_PASSWORD + ' characters.';
-  return { key, password, testEmail, dc, ok: !problem, problem };
+  return { key, password, testEmails, dc, ok: !problem, problem };
 }
 
 function passwordMatches(given, expected){
@@ -45,6 +49,11 @@ function passwordMatches(given, expected){
   const a = crypto.createHash('sha256').update(String(given || '')).digest();
   const b = crypto.createHash('sha256').update(String(expected)).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+function maskEmails(list){
+  if (!list.length) return '';
+  return maskEmail(list[0]) + (list.length > 1 ? ' and ' + (list.length - 1) + (list.length === 2 ? ' other' : ' others') : '');
 }
 
 function maskEmail(email){
@@ -115,7 +124,7 @@ const clean = (s, max) => String(s || '').replace(/[\u0000-\u001f]+/g, ' ').trim
 
 const ACTIONS = {
   async check(call, cfg){
-    return { from: describe(await templateCampaign(call)), testTo: maskEmail(cfg.testEmail) };
+    return { from: describe(await templateCampaign(call)), testTo: maskEmails(cfg.testEmails) };
   },
 
   async upload(call, cfg, body){
@@ -156,20 +165,20 @@ const ACTIONS = {
       id: copy.id,
       editUrl: 'https://' + cfg.dc + '.admin.mailchimp.com/campaigns/edit?id=' + encodeURIComponent(copy.web_id || ''),
       from: describe(from),
-      testTo: maskEmail(cfg.testEmail)
+      testTo: maskEmails(cfg.testEmails)
     };
   },
 
   async test(call, cfg, body){
-    if (!cfg.testEmail) throw new MailchimpError('MAILCHIMP_TEST_EMAIL is not set in Vercel, so there is nowhere to send a test.', 501);
+    if (!cfg.testEmails.length) throw new MailchimpError('MAILCHIMP_TEST_EMAIL is not set in Vercel, so there is nowhere to send a test.', 501);
     const id = String(body.id || '');
     if (!/^[a-z0-9]{6,20}$/i.test(id)) throw new MailchimpError('Unknown draft.', 400);
     const c = await call('GET', '/campaigns/' + id + '?fields=status');
     if (c.status !== 'save') throw new MailchimpError('Tests can only be sent for drafts.', 409);
     // The address comes from the server's settings only: the studio is never
     // a way to email anyone else.
-    await call('POST', '/campaigns/' + id + '/actions/test', { test_emails: [cfg.testEmail], send_type: 'html' });
-    return { sentTo: maskEmail(cfg.testEmail) };
+    await call('POST', '/campaigns/' + id + '/actions/test', { test_emails: cfg.testEmails, send_type: 'html' });
+    return { sentTo: maskEmails(cfg.testEmails) };
   }
 };
 
@@ -200,4 +209,4 @@ async function handle(input, env, opts){
   }
 }
 
-module.exports = { handle, config, maskEmail, imageKind };
+module.exports = { handle, config, maskEmail, maskEmails, imageKind };
