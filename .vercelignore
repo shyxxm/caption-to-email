@@ -2,3 +2,8 @@
 !public
 !public/**
 !vercel.json
+!api
+!api/**
+!src
+!src/mailchimp.js
+!package.json

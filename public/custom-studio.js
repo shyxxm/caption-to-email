@@ -769,6 +769,37 @@ function closingText(){
   return '<p>' + lines + '</p>';
 }
 
+// Preview-only images that "Create draft" can upload: an image block keyed by
+// its id, a story's picture by id + ':image'. Only those still without a
+// hosted link.
+function imageTarget(key){
+  const [id, part] = String(key).split(':');
+  const b = blockById(id);
+  if (!b) return null;
+  if (part === 'image' && b.type === 'story') return { b, prop: 'imageSrc' };
+  if (!part && b.type === 'image') return { b, prop: 'src' };
+  return null;
+}
+
+function localImageList(){
+  return Object.keys(cs.localImages).map(key => {
+    const t = imageTarget(key);
+    if (!t || CB.imageUrl(t.b[t.prop])) return null;
+    const n = cs.doc.blocks.filter(x => x.type === t.b.type).indexOf(t.b) + 1;
+    return { key, name: (t.b.type === 'story' ? 'story-' : 'image-') + n, data: cs.localImages[key] };
+  }).filter(Boolean);
+}
+
+function setImageUrl(key, url){
+  const t = imageTarget(key);
+  if (!t) return;
+  mutate(() => { t.b[t.prop] = url; });
+  delete cs.localImages[key];
+  save();
+  renderPanel();
+  renderPreview();
+}
+
 function select(id, opts){
   if (cs.editing) finishEdit();
   cs.selected = cs.selected === id && opts && opts.toggle ? null : id;
@@ -1500,6 +1531,8 @@ window.CustomStudio = {
   exportHtml: () => { if (cs.editing) finishEdit(); return exportHtml(); },
   problems: () => CB.problems(cs.doc, { localImages: cs.localImages }),
   preheader: () => (cs.doc && cs.doc.settings.preheader) || '',
+  localImageList,
+  setImageUrl,
   fileSlug: () => {
     const title = (cs.doc.blocks.find(b => b.type === 'title' && b.text) || {}).text || cs.doc.kind;
     return title;

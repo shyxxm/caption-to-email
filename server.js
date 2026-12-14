@@ -10,6 +10,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const { refine, isConfigured, configNote } = require('./src/llm-refine.js');
+const mailchimp = require('./src/mailchimp.js');
 
 const PORT = process.env.PORT || 4321;
 const PUBLIC = path.join(__dirname, 'public');
@@ -41,12 +42,12 @@ function send(res, status, body, type){
   res.end(body);
 }
 
-function readBody(req){
+function readBody(req, limit){
   return new Promise((resolve, reject) => {
     let data = '';
     req.on('data', chunk => {
       data += chunk;
-      if (data.length > 1e6) reject(new Error('body too large'));
+      if (data.length > (limit || 1e6)) reject(new Error('body too large'));
     });
     req.on('end', () => resolve(data));
     req.on('error', reject);
@@ -58,6 +59,14 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/status'){
     return send(res, 200, JSON.stringify({ llm: isConfigured(), note: configNote() }), TYPES['.json']);
+  }
+
+  if (url.pathname === '/api/mailchimp'){
+    if (req.method !== 'POST') return send(res, 405, JSON.stringify({ error: 'POST only.' }), TYPES['.json']);
+    let input = {};
+    try { input = JSON.parse(await readBody(req, 5e6)); } catch (err) { /* handled as an empty request */ }
+    const out = await mailchimp.handle(input, process.env);
+    return send(res, out.status, JSON.stringify(out.body), TYPES['.json']);
   }
 
   if (url.pathname === '/api/refine'){

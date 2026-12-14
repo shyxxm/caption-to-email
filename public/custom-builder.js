@@ -789,7 +789,7 @@ function summary(b){
 const api = {
   FONTS, BLOCK_TYPES, ADD_MENU, blockName, createBlock, cloneBlock, defaultSettings, buildCustom, problems,
   fromContent, newsletterDoc, normaliseDoc, summary,
-  sanitizeRich, richToPlain, plainToRich, richIsEmpty, safeHref
+  sanitizeRich, richToPlain, plainToRich, richIsEmpty, safeHref, imageUrl
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 root.CustomBuilder = api;

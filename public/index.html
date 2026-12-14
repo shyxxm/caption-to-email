@@ -25,6 +25,7 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
   <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z"/></symbol>
   <symbol id="i-wand" viewBox="0 0 24 24"><path d="M15 4V2m0 20v-2M9 9l11 11M4.5 4.5 6 6M2 15h2m16-6h2M17.5 6.5 19 5M5 20l9-9-3-3-9 9 3 3Z"/></symbol>
 </svg>
 
@@ -36,6 +37,7 @@
   <div class="topbar-actions">
     <a class="help-link" href="help.html" target="_blank" rel="noopener" aria-label="How to use (opens in a new tab)">How to use</a>
     <span class="size-note" id="size-note"></span>
+    <button class="btn ghost" id="btn-draft" title="Create a draft campaign in Mailchimp"><svg class="icon"><use href="#i-send"/></svg><span>Create draft</span></button>
     <button class="btn ghost" id="btn-download"><svg class="icon"><use href="#i-download"/></svg><span>Download</span></button>
     <button class="btn primary" id="btn-copy"><svg class="icon"><use href="#i-mail"/></svg><span>Copy for Mailchimp</span></button>
   </div>
@@ -199,6 +201,12 @@
   </div>
 </dialog>
 
+<dialog id="mc-dialog" aria-labelledby="mc-title">
+  <h2 id="mc-title">Create a Mailchimp draft</h2>
+  <div id="mc-body"></div>
+  <div class="dialog-actions" id="mc-actions"></div>
+</dialog>
+
 <dialog id="custom-dialog" aria-labelledby="custom-dialog-title">
   <h2 id="custom-dialog-title">Customize the email</h2>
   <p>Move blocks around, add buttons, images and text, and change fonts, colours and spacing. Your caption and form stay as they are, and you can go back to them at any time.</p>
@@ -219,5 +227,6 @@
 <script src="custom-builder.js"></script>
 <script src="app.js"></script>
 <script src="custom-studio.js"></script>
+<script src="mailchimp-draft.js"></script>
 </body>
 </html>

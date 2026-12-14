@@ -755,6 +755,25 @@ dialog h2 { margin:0 0 8px; font-size:16px; }
 dialog p { margin:0 0 18px; font-size:13px; line-height:1.5; color:var(--body); }
 .dialog-actions { display:flex; justify-content:flex-end; gap:8px; }
 
+/* ───────────────────────────── Mailchimp draft ───────────────────────────── */
+
+#mc-dialog { width:min(480px, calc(100vw - 32px)); }
+.mc-summary { margin:0 0 14px; border:1px solid var(--line); border-radius:9px; overflow:hidden; }
+.mc-row { display:grid; grid-template-columns:110px 1fr; gap:10px; padding:9px 12px; font-size:13px; line-height:1.45; border-top:1px solid var(--line-soft); }
+.mc-row:first-child { border-top:0; }
+.mc-label { color:var(--muted); font-weight:600; font-size:12px; }
+.mc-value { color:var(--ink); overflow-wrap:anywhere; }
+.mc-row.warn .mc-value { color:#9a5b12; }
+.mc-password { margin:0 0 12px; }
+.mc-password input[type=password] { width:100%; height:38px; padding:0 11px; border:1px solid var(--line); border-radius:8px; font:14px var(--sans); background:var(--card); }
+.mc-remember { display:flex; align-items:center; gap:6px; margin-top:8px; font-size:12px; color:var(--body); }
+.mc-forget { display:block; margin:-4px 0 12px; font-size:12px; }
+#mc-dialog p.mc-muted { color:var(--muted); font-size:12.5px; }
+.mc-progress { padding:18px 0; text-align:center; }
+#mc-dialog .notice { margin:0 0 14px; }
+#mc-actions { flex-wrap:wrap; }
+#mc-actions a.btn { text-decoration:none; }
+
 /* ───────────────────────────── Customize ───────────────────────────── */
 
 /* Customize is the third choice in the mode switch. The layout picker means

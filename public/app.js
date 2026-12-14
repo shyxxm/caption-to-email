@@ -1257,6 +1257,28 @@ window.Studio = {
   getSubject: () => state.subject || '',
   setSubject: s => { state.subject = s; },
   syncMode,
+  // For "Create draft" (mailchimp-draft.js). Local images are uploaded first,
+  // then their hosted links replace the preview-only copies.
+  localImages: () => customizing() ? window.CustomStudio.localImageList()
+    : (state.localPoster && !state.fields.posterUrl ? [{ key: 'poster', name: state.localPosterName, data: state.localPoster }] : []),
+  applyImageUrl: (key, url) => {
+    if (customizing()){ window.CustomStudio.setImageUrl(key, url); return; }
+    if (key !== 'poster') return;
+    state.fields.posterUrl = url;
+    state.localPoster = '';
+    state.localPosterName = '';
+    renderAll();
+  },
+  exportForDraft: () => {
+    if (customizing()){
+      return { html: window.CustomStudio.exportHtml(), subject: state.subject || '', preheader: window.CustomStudio.preheader(),
+        title: window.CustomStudio.fileSlug() || '', leftOut: window.CustomStudio.problems().length };
+    }
+    if (state.documents.some(doc => !doc.title.trim() || !EB.documentUrl(doc.url))){
+      return { error: 'Finish the PDF titles and links, or remove the unused entries, first.' };
+    }
+    return { html: buildHtml(false), subject: state.subject || '', preheader: state.fields.preheader || '', title: state.fields.title || '', leftOut: 0 };
+  },
   renderOutput: () => renderAll(),
   showToast, copyText, tinyBtn, escapeHtml
 };

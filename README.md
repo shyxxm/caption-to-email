@@ -32,16 +32,18 @@ Then open <http://localhost:4321>. There is nothing to install — no dependenci
 no build step, no API key.
 
 ```
-npm test          # 156 tests, the handoff captions plus real regression captions
+npm test          # 169 tests, the handoff captions plus real regression captions
 ```
 
 ## Deploying to Vercel
 
 The studio is a static site: parsing, preview and HTML export all run in the browser.
-The included `vercel.json` serves only `public/`, with no build step. `.vercelignore`
-limits CLI uploads to that folder and the Vercel configuration. The local
-`server.js` and optional reshaping API are not part of this deployment. No API keys
-or environment variables are needed.
+The included `vercel.json` serves `public/`, with no build step. The one server
+piece is `api/mailchimp.js`, the optional "Create draft" function (see below).
+`.vercelignore` limits CLI uploads to `public/`, `api/`, `src/`, `package.json` and
+the Vercel configuration. The local `server.js` and the optional reshaping API are
+not part of this deployment. Without environment variables everything works except
+Create draft, which then says the Mailchimp connection is private.
 
 ### From a Git repository
 
@@ -57,7 +59,7 @@ or environment variables are needed.
    | Framework Preset | Other |
    | Build Command | Empty — override any automatic build command |
    | Output Directory | `public` |
-   | Environment Variables | None |
+   | Environment Variables | Optional: the three Create draft settings below |
 
 5. Deploy and open the resulting HTTPS URL. Subsequent pushes to the connected
    production branch deploy updates automatically.
@@ -300,6 +302,36 @@ with file import/export, per-block "hide on mobile", and a suggested subject
 line written from the custom layout's content. "Track campaign links"
 applies to the form email only.
 
+## Create draft: Mailchimp drafts from the studio
+
+**Create draft** (top bar) sends the finished email, from the form or from
+Customize, to Mailchimp as a draft campaign:
+
+1. Any local preview image is scaled to at most 1200 px wide, uploaded to
+   Mailchimp's file manager, and its hosted link written into the email.
+2. The most recently sent regular campaign is replicated, so the audience,
+   sender and tracking settings carry over, exactly as replicating by hand did.
+3. The copy gets the studio's subject line, preview text and HTML.
+4. The dialog links to the draft in Mailchimp and offers **Send me a test**.
+
+It never sends or schedules a campaign: `src/mailchimp.js` has no code path to
+those endpoints. Every action except `status` needs the studio password,
+compared in constant time, with a pause after each wrong attempt. Test emails
+go only to `MAILCHIMP_TEST_EMAIL`, whatever the browser asks for. Uploads must be
+real JPEG, PNG or GIF images of at most 3 MB.
+
+Settings, in Vercel → Settings → Environment Variables (Production), then redeploy:
+
+| Variable | Value |
+|---|---|
+| `MAILCHIMP_API_KEY` | A key from Mailchimp → Profile → Extras → API keys, ending in `-us21` or similar. Make one just for the studio so it can be revoked alone. |
+| `STUDIO_PASSWORD` | At least 12 characters. Asked for once per browser. |
+| `MAILCHIMP_TEST_EMAIL` | Where "Send me a test" goes. |
+
+Without them, the button explains that the connection is private and points to
+Copy for Mailchimp, so the public site stays a safe demo. Locally, put the same
+three lines in `.env` (never committed) and run `npm start`.
+
 ## Files
 
 | File | What it is |
@@ -314,9 +346,11 @@ applies to the form email only.
 | `public/help.html`, `help.css` | The user guide, linked from the studio. |
 | `vercel.json` | Static Vercel deployment: no build, serves `public/`. |
 | `public/examples.js` | Generated from `test/fixtures.js` by `npm run sync-examples`. |
+| `public/mailchimp-draft.js` | The Create draft dialog: image preparation, password, progress, result. |
+| `src/mailchimp.js`, `api/mailchimp.js` | Create draft's server side: the password check and the only Mailchimp calls allowed. `api/` is the Vercel function; `server.js` serves the same route locally. |
 | `src/llm-refine.js` | Optional, dormant. See below. |
 | `server.js` | Static server, zero dependencies. |
-| `test/` | 156 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize. |
+| `test/` | 169 tests. The handoff captions and real-world misses are the regression suite; `custom.test.js` covers Customize and `mailchimp.test.js` covers Create draft against a fake Mailchimp. |
 
 ### Editing the reference data
 
