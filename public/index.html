@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f6f7f3" />
+  <title>Email studio · Amriteswari Society Singapore</title>
+  <link rel="stylesheet" href="studio.css" />
+</head>
+<body>
+
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-desktop" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="13" rx="2"/><path d="M12 16v5m-5 0h10"/></symbol>
+  <symbol id="i-mobile" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 9v12"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M15 4V2m0 20v-2M9 9l11 11M4.5 4.5 6 6M2 15h2m16-6h2M17.5 6.5 19 5M5 20l9-9-3-3-9 9 3 3Z"/></symbol>
+</svg>
+
+<header class="topbar">
+  <span class="brand">
+    <span class="brand-mark"><svg class="icon"><use href="#i-mail"/></svg></span>
+    <span class="brand-text">Email studio<small>Amriteswari Society Singapore</small></span>
+  </span>
+  <div class="topbar-actions">
+    <a class="help-link" href="help.html" target="_blank" rel="noopener" aria-label="How to use (opens in a new tab)">How to use</a>
+    <span class="size-note" id="size-note"></span>
+    <button class="btn ghost" id="btn-download"><svg class="icon"><use href="#i-download"/></svg><span>Download</span></button>
+    <button class="btn primary" id="btn-copy"><svg class="icon"><use href="#i-mail"/></svg><span>Copy for Mailchimp</span></button>
+  </div>
+</header>
+
+<main class="workspace">
+
+  <!-- ───────────────────────── Editor ───────────────────────── -->
+  <section class="editor" aria-label="Email content">
+    <div class="editor-scroll">
+      <div class="mode-block">
+        <div class="mode-switch" id="mode-switch" role="radiogroup" aria-label="How the email is made">
+          <button type="button" role="radio" data-mode="simple" aria-checked="false">Simple</button>
+          <button type="button" role="radio" data-mode="smart" aria-checked="true"><svg class="icon"><use href="#i-wand"/></svg>Smart</button>
+          <button type="button" role="radio" data-mode="custom" aria-checked="false"><svg class="icon"><use href="#i-sliders"/></svg>Customize</button>
+        </div>
+        <p class="mode-note" id="mode-note"></p>
+      </div>
+
+    <div id="form-panel">
+
+      <div class="caption-block">
+        <label class="field-label" for="caption">Caption</label>
+        <textarea id="caption" spellcheck="false" rows="9"
+          placeholder="Paste your caption here."></textarea>
+        <div class="caption-meta">
+          <span id="caption-count"></span>
+          <span class="meta-actions">
+            <select id="example-select" aria-label="Load an example caption">
+              <option value="">Example…</option>
+            </select>
+            <button class="link-btn" id="btn-clear" type="button">Clear</button>
+          </span>
+        </div>
+        <div class="read-row" id="read-row">
+          <button class="btn solid" id="btn-read" type="button">Read the caption</button>
+          <span class="read-hint" id="read-hint"></span>
+        </div>
+      </div>
+
+      <div class="alerts" id="alerts" hidden></div>
+
+      <div id="fields"></div>
+
+      <details class="block" id="documents-block">
+        <summary><span>PDF documents</span><small id="documents-summary"></small><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+        <div class="block-body">
+          <p class="hint">Upload each PDF in Mailchimp’s Content Studio, then paste its link here.</p>
+          <div id="documents-list"></div>
+          <button class="btn ghost small" id="btn-add-document" type="button">+ Add a PDF</button>
+        </div>
+      </details>
+
+      <details class="block" id="audit-block" hidden>
+        <summary><span>Compare with the caption</span><small id="audit-summary"></small><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+        <div class="block-body" id="coverage"></div>
+      </details>
+
+      <details class="block quiet">
+        <summary><span>Options</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+        <div class="block-body">
+          <label class="toggle"><input type="checkbox" id="opt-prune" checked /><span>Hide empty sections<small>Keeps the email tidy when details are blank.</small></span></label>
+          <label class="toggle"><input type="checkbox" id="opt-utm" /><span>Track campaign links<small>Adds campaign tracking to registration and livestream links.</small></span></label>
+        </div>
+      </details>
+
+    </div>
+
+    <!-- Customize: the block editor. Replaces the form column while active. -->
+    <div id="custom-panel" hidden>
+      <div class="alerts" id="cs-problems" hidden></div>
+
+      <div class="section">
+        <div class="section-head"><h2>Blocks</h2>
+          <span class="cs-history">
+            <button class="icon-btn" id="cs-undo" type="button" aria-label="Undo" title="Undo (⌘Z)" disabled><svg class="icon"><use href="#i-undo"/></svg></button>
+            <button class="icon-btn" id="cs-redo" type="button" aria-label="Redo" title="Redo (⇧⌘Z)" disabled><svg class="icon"><use href="#i-redo"/></svg></button>
+          </span>
+        </div>
+        <div id="cs-blocks" class="cb-list"></div>
+        <button class="btn ghost small cs-add" id="cs-add" type="button" aria-expanded="false">+ Add a block</button>
+        <div id="cs-add-grid" class="choice-grid cs-add-grid" hidden></div>
+      </div>
+
+      <details class="block" id="cs-email-block">
+        <summary><span>Fonts, subject &amp; preview text</span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+        <div class="block-body" id="cs-email-settings"></div>
+      </details>
+
+      <p class="cs-foot">Saved in this browser as you work. The header and footer stay fixed. <button class="link-btn" id="cs-restart" type="button">Start over…</button></p>
+    </div>
+
+    </div>
+  </section>
+
+  <!-- ───────────────────────── Preview ───────────────────────── -->
+  <section class="preview-pane" aria-label="Email preview">
+    <div class="preview-toolbar">
+      <div class="pickers">
+        <details class="picker" id="layout-picker">
+          <summary><svg class="icon"><use href="#i-layout"/></svg><span id="layout-label"></span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+          <div class="popover"><div id="design-choices" class="choice-grid"></div></div>
+        </details>
+        <details class="picker" id="palette-picker">
+          <summary><span class="swatch-row" id="active-palette" aria-hidden="true"></span><span id="theme-label"></span><svg class="icon chev"><use href="#i-chevron"/></svg></summary>
+          <div class="popover"><div id="theme-choices" class="choice-grid"></div></div>
+        </details>
+      </div>
+      <span class="cs-badge">Customizing</span>
+      <div class="device-toggle" role="group" aria-label="Preview width">
+        <button id="pv-desktop" class="on" aria-pressed="true" aria-label="Desktop preview" title="Desktop"><svg class="icon"><use href="#i-desktop"/></svg></button>
+        <button id="pv-mobile" aria-pressed="false" aria-label="Mobile preview" title="Mobile"><svg class="icon"><use href="#i-mobile"/></svg></button>
+      </div>
+    </div>
+
+    <div class="preview-canvas">
+      <div class="email-frame" id="frame-holder">
+        <div class="inbox-bar">
+          <span class="inbox-sender">Amriteswari Society Singapore</span>
+          <b id="preview-subject"></b>
+          <span id="preview-preheader"></span>
+        </div>
+        <iframe id="preview" title="Email preview" sandbox="allow-same-origin"></iframe>
+
+        <div class="block-tools" id="block-tools" hidden>
+          <button type="button" data-tool="drag" class="drag" aria-label="Drag to move (or use arrow keys)" title="Drag to move"><svg class="icon"><use href="#i-grip"/></svg></button>
+          <button type="button" data-tool="up" aria-label="Move up" title="Move up"><svg class="icon"><use href="#i-up"/></svg></button>
+          <button type="button" data-tool="down" aria-label="Move down" title="Move down"><svg class="icon"><use href="#i-down"/></svg></button>
+          <button type="button" data-tool="duplicate" aria-label="Duplicate" title="Duplicate"><svg class="icon"><use href="#i-copy"/></svg></button>
+          <button type="button" data-tool="delete" aria-label="Delete" title="Delete"><svg class="icon"><use href="#i-trash"/></svg></button>
+        </div>
+
+        <div class="format-bar" id="format-bar" hidden>
+          <div class="format-buttons">
+            <button type="button" data-format="bold" aria-label="Bold" title="Bold (⌘B)" aria-pressed="false"><b>B</b></button>
+            <button type="button" data-format="italic" aria-label="Italic" title="Italic (⌘I)" aria-pressed="false"><i>I</i></button>
+            <button type="button" data-format="underline" aria-label="Underline" title="Underline (⌘U)" aria-pressed="false"><u>U</u></button>
+            <button type="button" data-format="link" aria-label="Link" title="Link (⌘K)">Link</button>
+            <button type="button" data-format="removeFormat" aria-label="Clear formatting" title="Clear formatting">Clear</button>
+          </div>
+          <div class="format-link" id="format-link-row" hidden>
+            <input type="url" id="format-link-url" placeholder="https://" aria-label="Link address" />
+            <button type="button" class="tiny" id="format-link-apply">Apply</button>
+            <button type="button" class="tiny" id="format-unlink" hidden>Remove link</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" hidden role="status"></div>
+
+<dialog id="reset-dialog">
+  <h2>Read the caption again?</h2>
+  <p>This replaces the text fields with a fresh reading of the caption. Your layout, colours, images and PDFs are kept.</p>
+  <div class="dialog-actions">
+    <button class="btn ghost" id="cancel-reset">Keep my edits</button>
+    <button class="btn primary" id="confirm-reset">Read again</button>
+  </div>
+</dialog>
+
+<dialog id="custom-dialog" aria-labelledby="custom-dialog-title">
+  <h2 id="custom-dialog-title">Customize the email</h2>
+  <p>Move blocks around, add buttons, images and text, and change fonts, colours and spacing. Your caption and form stay as they are, and you can go back to them at any time.</p>
+  <div class="start-options">
+    <button type="button" class="choice" id="cs-start-saved" hidden><span>Continue your saved layout</span><small id="cs-saved-note"></small></button>
+    <button type="button" class="choice" id="cs-start-draft"><span>Start from this draft</span><small id="cs-draft-note"></small></button>
+    <button type="button" class="choice" id="cs-start-newsletter"><span>Start a newsletter</span><small>Sample stories, dates ahead and a sign-off for you to replace.</small></button>
+    <button type="button" class="choice" id="cs-start-blank"><span>Start blank</span><small>A title and a paragraph between the Society header and footer.</small></button>
+  </div>
+  <div class="dialog-actions"><button class="btn ghost" id="cs-cancel" type="button">Cancel</button></div>
+</dialog>
+
+<script src="email-builder.js"></script>
+<script src="caption-parser.js"></script>
+<script src="passthrough.js"></script>
+<script src="email-prune.js"></script>
+<script src="examples.js"></script>
+<script src="custom-builder.js"></script>
+<script src="app.js"></script>
+<script src="custom-studio.js"></script>
+</body>
+</html>
