@@ -83,7 +83,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   // Static files, confined to public/.
-  const rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
+  let rel = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '');
+  // Clean URLs, as on Vercel: /about serves about.html.
+  if (!path.extname(rel) && fs.existsSync(path.join(PUBLIC, rel + '.html'))) rel += '.html';
   const file = path.join(PUBLIC, rel);
   if (!file.startsWith(PUBLIC)) return send(res, 403, 'forbidden');
 

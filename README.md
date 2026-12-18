@@ -2,7 +2,7 @@
 
 Paste the Instagram or WhatsApp caption for an event. Get a Mailchimp-ready email back.
 
-**Live studio:** [ammasg-emailstudio.vercel.app](https://ammasg-emailstudio.vercel.app/)
+**Live studio:** [ammasg-emailstudio.vercel.app](https://ammasg-emailstudio.vercel.app/) · **Project overview and live demo:** [ammasg-emailstudio.vercel.app/about](https://ammasg-emailstudio.vercel.app/about)
 · **User guide:** [How to use](https://ammasg-emailstudio.vercel.app/help.html)
 
 The production site is deployed to the `caption-to-email` project in the `shyam-dev`
@@ -353,6 +353,7 @@ three lines in `.env` (never committed) and run `npm start`.
 | `public/custom-builder.js` | Customize's block model and renderer: block types, starting points, rich-text sanitizer, export problems. |
 | `public/custom-studio.js` | Customize's editor: in-place text editing, block panel, drag and drop, undo, local saving. |
 | `public/help.html`, `help.css` | The user guide, linked from the studio. |
+| `public/about.html`, `public/about/` | The project's landing page at `/about`, with a live demo that runs the real parser and renderer. |
 | `vercel.json` | Static Vercel deployment: no build, serves `public/`. |
 | `public/examples.js` | Generated from `test/fixtures.js` by `npm run sync-examples`. |
 | `public/mailchimp-draft.js` | The Create draft dialog: image preparation, password, progress, result. |

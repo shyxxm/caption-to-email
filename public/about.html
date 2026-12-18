@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Email Studio: from a social caption to a Mailchimp-ready email</title>
+<meta name="description" content="A web app that turns the event posts a non-profit already writes for Instagram and WhatsApp into email-safe Mailchimp campaigns: read deterministically, designed block by block, and sent to Mailchimp as a draft." />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="Email Studio: from a social caption to a Mailchimp-ready email" />
+<meta property="og:description" content="Paste a caption, get an email-safe Mailchimp campaign. A deterministic parser, a block editor with columns, and a draft-only Mailchimp integration. Vanilla JS, zero dependencies, 178 tests." />
+<meta property="og:url" content="https://ammasg-emailstudio.vercel.app/about" />
+<meta property="og:image" content="https://ammasg-emailstudio.vercel.app/about/og.jpg" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#f7f3ea" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,560;0,9..144,700;1,9..144,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#f7f3ea; --bg2:#efe8da; --card:#fffdf8; --ink:#1d2620; --body:#46504a; --muted:#7c827c;
+  --line:#e4dccb; --accent:#c4602f; --accent-2:#d9892d; --deep:#7a2f1c; --green:#3f5c46; --night:#1b211d;
+  --serif:'Fraunces', Georgia, 'Times New Roman', serif;
+  --sans:'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --r:18px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+html,body{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+
+/* Grain + glow */
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.35;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .08 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+main,header,footer{position:relative;z-index:1}
+
+/* Nav */
+.nav{position:sticky;top:0;z-index:20;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:rgba(247,243,234,.72);border-bottom:1px solid rgba(228,220,203,.7)}
+.nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:600;color:var(--ink);letter-spacing:-.01em}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--accent-2),var(--accent));display:grid;place-items:center;box-shadow:0 6px 16px -6px rgba(196,96,47,.7)}
+.brand .mark svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav-links{display:flex;gap:22px;margin-left:auto;font-size:14px}
+.nav-links a{text-decoration:none;color:var(--body)}
+.nav-links a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:999px;font:600 15px var(--sans);text-decoration:none;transition:transform .15s,box-shadow .15s,background .15s;white-space:nowrap}
+.btn:hover{transform:translateY(-1px)}
+.btn.primary{background:var(--ink);color:#fff;box-shadow:0 10px 24px -12px rgba(29,38,32,.8)}
+.btn.primary:hover{background:#2c3a30}
+.btn.ghost{border:1px solid var(--line);background:rgba(255,253,248,.7);color:var(--ink)}
+.btn.small{height:36px;padding:0 16px;font-size:14px}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Hero */
+.hero{padding:88px 0 40px;position:relative}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;filter:blur(70px);z-index:-1}
+.hero::before{width:520px;height:520px;right:-140px;top:-120px;background:radial-gradient(circle,rgba(217,137,45,.32),transparent 65%)}
+.hero::after{width:460px;height:460px;left:-160px;top:220px;background:radial-gradient(circle,rgba(63,92,70,.18),transparent 65%)}
+.eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--deep)}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px rgba(196,96,47,.14)}
+h1{font-family:var(--serif);font-weight:560;font-size:clamp(44px,6.6vw,86px);line-height:1.0;letter-spacing:-.035em;color:var(--ink);margin:22px 0 24px;max-width:15ch}
+h1 em{font-style:italic;font-weight:400;color:var(--accent)}
+.lede{font-size:clamp(18px,1.7vw,21px);line-height:1.55;max-width:44ch;color:var(--body);margin:0 0 34px}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:64px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat{padding:22px 18px 22px 0}
+.stat+.stat{padding-left:22px;border-left:1px solid var(--line)}
+.stat b{display:block;font-family:var(--serif);font-weight:560;font-size:clamp(30px,3.4vw,42px);letter-spacing:-.03em;color:var(--ink);line-height:1.1}
+.stat span{font-size:14px;color:var(--muted)}
+
+/* Demo */
+.demo-sec{padding:56px 0 40px}
+.sec-head{display:flex;align-items:end;justify-content:space-between;gap:24px;margin-bottom:26px;flex-wrap:wrap}
+h2{font-family:var(--serif);font-weight:560;font-size:clamp(32px,4vw,52px);line-height:1.05;letter-spacing:-.03em;color:var(--ink);margin:12px 0 0;max-width:20ch}
+h2 em{font-style:italic;font-weight:400;color:var(--accent)}
+.sec-note{max-width:40ch;color:var(--muted);font-size:15px;margin:0}
+.demo{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);gap:0;background:var(--card);border:1px solid var(--line);border-radius:26px;overflow:hidden;box-shadow:0 40px 80px -40px rgba(60,40,20,.35),0 2px 0 rgba(255,255,255,.8) inset}
+.demo-left{padding:26px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:16px;background:linear-gradient(180deg,#fffdf8,#fbf6ec)}
+.demo-label{flex-wrap:wrap;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:500 13px var(--sans);color:var(--body);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+.bubble{position:relative;background:#fff;border:1px solid var(--line);border-radius:16px 16px 16px 4px;padding:2px;box-shadow:0 8px 24px -16px rgba(60,40,20,.4)}
+.bubble textarea{width:100%;height:300px;resize:vertical;border:0;outline:0;background:transparent;padding:14px 16px;font:14px/1.55 var(--sans);color:var(--ink);border-radius:14px}
+.found{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:7px 12px;font-size:13.5px;align-items:baseline}
+.found dt{color:var(--muted);font-weight:500}
+.found dd{margin:0;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.tag.caption{background:#e8efe6;color:var(--green)}
+.tag.tidied{background:#f6ead9;color:#8a5a1c}
+.tag.lookup{background:#e6ecf3;color:#36557a}
+.tag.derived{background:#f1e6f0;color:#7a3f6e}
+.tag.missing{background:#f2efe8;color:var(--muted)}
+.demo-right{position:relative;background:var(--bg2);display:flex;flex-direction:column}
+.inbox{background:#fff;border-bottom:1px solid var(--line);padding:14px 20px}
+.inbox small{display:block;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.inbox b{display:block;color:var(--ink);font-size:15px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox span{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.palettes{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#fbf7ef}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px var(--line);cursor:pointer;padding:0}
+.sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink)}
+.demo-right iframe{flex:1;width:100%;min-height:640px;border:0;background:var(--bg2)}
+.live{position:absolute;right:16px;bottom:16px;background:rgba(27,33,29,.86);color:#fff;font-size:12px;padding:6px 12px;border-radius:999px;display:flex;gap:8px;align-items:center;pointer-events:none}
+.live i{width:7px;height:7px;border-radius:50%;background:#6fd08c;box-shadow:0 0 0 0 rgba(111,208,140,.6);animation:pulse 2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(111,208,140,0)}100%{box-shadow:0 0 0 0 rgba(111,208,140,0)}}
+
+/* Problem */
+.problem{padding:110px 0 60px}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:40px}
+.col-card{border-radius:var(--r);padding:30px;border:1px solid var(--line);background:var(--card)}
+.col-card.after{background:var(--night);border-color:var(--night);color:#cfd6cf}
+.col-card h3{margin:0 0 6px;font-family:var(--serif);font-weight:560;font-size:26px;color:var(--ink);letter-spacing:-.02em}
+.col-card.after h3{color:#fff}
+.col-card p.sub{margin:0 0 20px;color:var(--muted);font-size:14px}
+.col-card.after p.sub{color:#9aa49c}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:14px;align-items:baseline;padding:9px 0;border-top:1px dashed var(--line);font-size:15px}
+.col-card.after .steps li{border-top-color:rgba(255,255,255,.12)}
+.steps li::before{content:counter(s,decimal-leading-zero);font:600 12px var(--sans);color:var(--muted);min-width:22px}
+.steps li.gone{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(196,96,47,.6)}
+.col-card.after .steps li::before{color:var(--accent-2)}
+.col-card.after .steps li b{color:#fff}
+
+/* Modes */
+.modes{padding:70px 0}
+.mode-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:40px}
+.mode{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:28px;position:relative;overflow:hidden}
+.mode .n{font-family:var(--serif);font-style:italic;font-size:15px;color:var(--accent)}
+.mode h3{font-family:var(--serif);font-weight:560;font-size:28px;letter-spacing:-.02em;color:var(--ink);margin:8px 0 10px}
+.mode p{margin:0;font-size:15px}
+.mode .foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.mode.featured{background:linear-gradient(160deg,#fff8ee,#fbe9d6);border-color:#f0d6b8}
+
+/* Feature rows */
+.feature{padding:80px 0;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:56px;align-items:center}
+.feature.flip{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+.feature.flip .shot{order:-1}
+.feature h2{font-size:clamp(30px,3.4vw,44px)}
+.feature .copy p{font-size:17px;margin:18px 0 22px}
+.ticks{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.ticks li{display:flex;gap:12px;font-size:15px;align-items:flex-start}
+.ticks li::before{content:"";flex:none;width:20px;height:20px;margin-top:2px;border-radius:50%;background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E") center/12px no-repeat}
+.ticks b{color:var(--ink)}
+.shot{position:relative;border-radius:20px;padding:10px;background:linear-gradient(145deg,#efe3cf,#e7dcc8);box-shadow:0 50px 90px -50px rgba(60,40,20,.55)}
+.shot img{border-radius:12px;border:1px solid rgba(0,0,0,.06)}
+.shot .bar{display:flex;gap:6px;padding:4px 6px 10px}
+.shot .bar i{width:10px;height:10px;border-radius:50%;background:#d9cdb7}
+.shot figcaption{position:absolute;left:24px;bottom:-16px;background:var(--ink);color:#fff;font-size:12.5px;padding:7px 14px;border-radius:999px;box-shadow:0 10px 20px -10px rgba(0,0,0,.5)}
+
+/* Output: palettes strip */
+.output{padding:80px 0}
+.pal-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-top:36px}
+.pal{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.pal .bands{display:flex;height:74px}
+.pal .bands span{flex:1}
+.pal p{margin:0;padding:10px 12px;font-size:13px;color:var(--ink);font-weight:500}
+.facts{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:22px}
+.fact{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.fact b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}
+.fact span{font-size:14px}
+
+/* Engineering */
+.eng{margin:60px 0 0;padding:110px 0;background:var(--night);color:#c9d1ca;position:relative;overflow:hidden}
+.eng::before{content:"";position:absolute;width:700px;height:700px;right:-200px;top:-260px;border-radius:50%;background:radial-gradient(circle,rgba(217,137,45,.22),transparent 60%)}
+.eng h2{color:#fff}
+.eng .sec-note{color:#9aa49c}
+.eng-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:44px;position:relative}
+.eng-card{border:1px solid rgba(255,255,255,.1);border-radius:var(--r);padding:26px;background:rgba(255,255,255,.03)}
+.eng-card .k{font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--accent-2)}
+.eng-card h3{color:#fff;font-family:var(--serif);font-weight:560;font-size:22px;letter-spacing:-.015em;margin:10px 0 8px}
+.eng-card p{margin:0;font-size:14.5px;line-height:1.6}
+.eng-card code{font-size:12.5px;background:rgba(255,255,255,.08);padding:1px 6px;border-radius:5px;color:#f1e3cf}
+.stack-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:36px;position:relative}
+.stack-row span{border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:6px 14px;font-size:13px;color:#e3e8e3}
+
+/* Principles */
+.principles{padding:110px 0 70px}
+.pr-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:40px}
+.pr blockquote{margin:0;font-family:var(--serif);font-size:28px;line-height:1.2;letter-spacing:-.02em;color:var(--ink)}
+.pr blockquote::before{content:"“";display:block;font-size:56px;line-height:.6;color:var(--accent);margin-bottom:6px}
+.pr p{font-size:15px;margin:14px 0 0}
+
+/* Final CTA */
+.final{padding:40px 0 100px}
+.final-card{border-radius:30px;padding:64px;background:linear-gradient(135deg,var(--accent-2),var(--accent) 55%,var(--deep));color:#fff;position:relative;overflow:hidden}
+.final-card::after{content:"";position:absolute;inset:auto -80px -160px auto;width:420px;height:420px;border-radius:50%;border:60px solid rgba(255,255,255,.08)}
+.final-card h2{color:#fff;max-width:18ch}
+.final-card p{max-width:52ch;color:rgba(255,255,255,.88);font-size:17px;margin:16px 0 30px}
+.final-card .btn.primary{background:#fff;color:var(--ink)}
+.final-card .btn.ghost{background:transparent;border-color:rgba(255,255,255,.5);color:#fff}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+
+/* Reveal */
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none}.live i{animation:none}html{scroll-behavior:auto}}
+
+/* Responsive */
+@media (max-width:960px){
+  .demo,.compare,.feature,.feature.flip{grid-template-columns:minmax(0,1fr)}
+  .feature.flip .shot{order:0}
+  .demo-left{border-right:0;border-bottom:1px solid var(--line)}
+  .mode-grid,.eng-grid,.pr-grid{grid-template-columns:1fr}
+  .pal-grid{grid-template-columns:repeat(2,1fr)}
+  .facts{grid-template-columns:repeat(2,1fr)}
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(3){padding-left:0;border-left:0}
+  .stat:nth-child(n+3){border-top:1px solid var(--line)}
+  .nav-links{display:none}
+  .final-card{padding:40px 28px}
+}
+@media (max-width:520px){.wrap{padding:0 20px}.hero{padding-top:56px}.nav .btn{display:none}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></svg></span>Email Studio</a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#demo">Live demo</a>
+      <a href="#problem">The problem</a>
+      <a href="#features">Features</a>
+      <a href="#engineering">Engineering</a>
+    </nav>
+    <a class="btn primary small" href="/">Open the studio</a>
+  </div>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <span class="eyebrow reveal"><span class="dot"></span>Case study · Product, design &amp; engineering</span>
+    <h1 class="reveal">Paste a caption. Get a <em>Mailchimp‑ready</em> email.</h1>
+    <p class="lede reveal">Email Studio turns the event posts a Singapore non-profit already writes for Instagram and WhatsApp into polished, email-safe campaigns. It reads the caption without guessing, lets you design the email block by block, and creates the Mailchimp draft for you.</p>
+    <div class="cta-row reveal">
+      <a class="btn primary" href="/">Open the studio <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+      <a class="btn ghost" href="https://github.com/shyxxm/caption-to-email" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg>View the code</a>
+      <a class="btn ghost" href="#demo">Try the live demo</a>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><b>11 → 6</b><span>steps to get an email into Mailchimp</span></div>
+      <div class="stat"><b>178</b><span>automated tests, real captions included</span></div>
+      <div class="stat"><b>0</b><span>runtime dependencies, no build step</span></div>
+      <div class="stat"><b>10 · 5 · 13</b><span>palettes · layouts · block types</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="demo-sec" id="demo">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>Live demo</span>
+        <h2>This is the real engine, <em>running in your browser.</em></h2>
+      </div>
+      <p class="sec-note">Edit the caption or pick another one. The same parser and renderer the studio uses rebuild the email as you type, and every field shows where it came from.</p>
+    </div>
+    <div class="demo reveal">
+      <div class="demo-left">
+        <div class="demo-label"><span>Caption, as posted</span><span class="chips" id="demo-examples"></span></div>
+        <div class="bubble"><textarea id="demo-caption" spellcheck="false" aria-label="Caption"></textarea></div>
+        <div class="demo-label"><span>What it found</span></div>
+        <dl class="found" id="demo-found"></dl>
+      </div>
+      <div class="demo-right">
+        <div class="inbox"><small>Inbox preview</small><b id="demo-subject"></b><span id="demo-preheader"></span></div>
+        <div class="palettes" id="demo-palettes" aria-label="Colour palettes"></div>
+        <iframe id="demo-frame" title="The generated email" sandbox=""></iframe>
+        <span class="live"><i></i>Rendered live</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="problem" id="problem">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>The problem</span>
+        <h2>Every event was announced twice, <em>and the second time by hand.</em></h2>
+      </div>
+      <p class="sec-note">Volunteers wrote a careful post for Instagram and WhatsApp, then rebuilt the same announcement for the members’ mailing list, step by step, in Mailchimp.</p>
+    </div>
+    <div class="compare">
+      <div class="col-card reveal">
+        <h3>Before</h3>
+        <p class="sub">The process, as described by the person doing it every week</p>
+        <ol class="steps">
+          <li>Download the poster image</li>
+          <li class="gone">Open Content Studio in Mailchimp</li>
+          <li class="gone">Upload the image</li>
+          <li class="gone">Copy its hosted URL</li>
+          <li class="gone">Go back to the email studio</li>
+          <li>Paste the caption and let it read</li>
+          <li class="gone">Paste the image URL</li>
+          <li class="gone">Copy the generated HTML</li>
+          <li class="gone">Replicate an old campaign in Mailchimp</li>
+          <li class="gone">Paste in the code and retype the subject</li>
+          <li>Send</li>
+        </ol>
+      </div>
+      <div class="col-card after reveal">
+        <h3>After</h3>
+        <p class="sub">Uploading, copying, pasting and replicating are done for you</p>
+        <ol class="steps">
+          <li>Download the poster image</li>
+          <li><span>Paste the caption into the studio</span></li>
+          <li>Drop the poster onto the studio</li>
+          <li>Check the preview and the suggested subject</li>
+          <li><span>Click <b>Create draft</b>: image uploaded, campaign replicated, subject, preview text and HTML filled in</span></li>
+          <li>Open the draft in Mailchimp, send a test, then send</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="modes" id="features">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>Three ways in</span>
+        <h2>From <em>exactly as written</em> to fully designed.</h2>
+      </div>
+      <p class="sec-note">One switch at the top of the screen. Each mode gives more control than the one before, and none of them gets in the way of the others.</p>
+    </div>
+    <div class="mode-grid">
+      <div class="mode reveal">
+        <span class="n">01</span>
+        <h3>Simple</h3>
+        <p>The caption becomes the email, word for word. Nothing is extracted, nothing is reworded, so the result is completely predictable.</p>
+        <p class="foot">The manual way out that always works</p>
+      </div>
+      <div class="mode reveal">
+        <span class="n">02</span>
+        <h3>Smart</h3>
+        <p>A parser reads dates, times, venues, programmes, links and sign-offs, and labels where every field came from. What it can’t find stays empty, so it never makes anything up.</p>
+        <p class="foot">Warns about past dates and leftover text</p>
+      </div>
+      <div class="mode featured reveal">
+        <span class="n">03</span>
+        <h3>Customize</h3>
+        <p>A block editor for everything else: edit text right in the preview, drag blocks into order, put things side by side in columns, and change fonts, buttons and colours. Newsletters too.</p>
+        <p class="foot">Undo, autosave, and incomplete items flagged</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="feature">
+    <div class="copy reveal">
+      <span class="eyebrow"><span class="dot"></span>Customize</span>
+      <h2>A design tool that <em>can’t break the email.</em></h2>
+      <p>Everything you change is written out as table-based, inline-styled HTML that email clients can actually render. Edit in the preview, adjust in the panel.</p>
+      <ul class="ticks">
+        <li><span><b>13 block types</b>, including two-column rows that stack on phones and side-by-side buttons</span></li>
+        <li><span><b>In-place rich text</b>: bold, italic, underline and links, with an allow-list sanitizer. Formatting pasted from Word or WhatsApp is stripped.</span></li>
+        <li><span><b>Drag and drop, undo and redo, autosave</b>, plus Opening and Closing blocks that always go in the right place</span></li>
+        <li><span><b>Left out, never broken</b>: a button without a link is dropped from the export and listed with a link to fix it</span></li>
+      </ul>
+    </div>
+    <figure class="shot reveal" style="margin:0">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="/about/studio-customize.webp" width="2880" height="1760" loading="lazy" alt="The Customize editor: a two-button columns row selected in the preview, with its widths, alignment, gap and phone settings in the side panel." />
+      <figcaption>Two buttons side by side, edited in place</figcaption>
+    </figure>
+  </div>
+
+  <div class="feature flip">
+    <div class="copy reveal">
+      <span class="eyebrow"><span class="dot"></span>Mailchimp integration</span>
+      <h2>One click to a draft. <em>Never to a send.</em></h2>
+      <p>A small serverless function talks to the Mailchimp Marketing API, so the copy-paste steps disappear. The safety rules are built into the code, not left to a setting.</p>
+      <ul class="ticks">
+        <li><span><b>Uploads local images</b> to Mailchimp’s file manager, scaled to 1200 px, and writes the hosted link into the email</span></li>
+        <li><span><b>Replicates the last sent campaign</b>, so the audience, sender and tracking settings carry over</span></li>
+        <li><span><b>Draft-only</b>: the code has no way to send or schedule a campaign. Test emails go only to addresses fixed on the server.</span></li>
+        <li><span><b>Key never leaves the server</b>. Requests need a password, checked in constant time, with a pause after every wrong guess.</span></li>
+      </ul>
+    </div>
+    <figure class="shot reveal" style="margin:0">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <img src="/about/studio-draft.webp" width="2880" height="1760" loading="lazy" alt="The Create draft dialog showing the subject line, preview text and studio password, with a note that nothing is sent." />
+      <figcaption>Subject, preview text and password, then done</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="output">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="eyebrow"><span class="dot"></span>The output</span>
+        <h2>Ten palettes, built for <em>real inboxes.</em></h2>
+      </div>
+      <p class="sec-note">Each palette suits a festival or occasion, and the studio suggests one from the caption. These swatches are read from the app’s own theme definitions.</p>
+    </div>
+    <div class="pal-grid reveal" id="pal-grid"></div>
+    <div class="facts reveal">
+      <div class="fact"><b>Table layout, inline styles</b><span>Renders the same in Gmail, Apple Mail and Outlook</span></div>
+      <div class="fact"><b>Outlook-proof</b><span>Bulletproof buttons and <code>mso</code> line-height rules</span></div>
+      <div class="fact"><b>Gmail clip check</b><span>Warns before an email passes Gmail’s 102 KB clipping limit</span></div>
+      <div class="fact"><b>9 email-safe fonts</b><span>No web fonts that some clients would silently swap out</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="eng" id="engineering">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div>
+        <span class="eyebrow" style="color:var(--accent-2)"><span class="dot"></span>Under the hood</span>
+        <h2>Small, dependable and <em>easy to check.</em></h2>
+      </div>
+      <p class="sec-note">Built so that one person could maintain it for years: no framework churn, no build to break, and tests for every rule that matters.</p>
+    </div>
+    <div class="eng-grid">
+      <div class="eng-card reveal"><span class="k">Architecture</span><h3>Zero dependencies, no build</h3><p>Plain JavaScript files that run in the browser and under <code>node --test</code> without a bundler. The whole app is a static site plus one serverless function.</p></div>
+      <div class="eng-card reveal"><span class="k">Parsing</span><h3>Deterministic, with provenance</h3><p>Rules instead of a language model. Each field is tagged as quoted from the caption, tidied, matched to a known venue, assembled, or missing, so a person can check it at a glance.</p></div>
+      <div class="eng-card reveal"><span class="k">Quality</span><h3>178 tests, real captions</h3><p>Real captions that once tripped the parser are kept as regression tests. A fake Mailchimp server proves what the API integration will and won’t do.</p></div>
+      <div class="eng-card reveal"><span class="k">Security</span><h3>Safe by construction</h3><p>Draft-only API surface, constant-time password check, and test recipients fixed on the server. GitHub push protection blocks keys from ever reaching the public repo.</p></div>
+      <div class="eng-card reveal"><span class="k">Input handling</span><h3>A sanitizer you can read</h3><p>Rich text goes through a small tokenizer with an allow-list. Layouts restored from browser storage are checked again before they render, so a tampered save can’t inject markup.</p></div>
+      <div class="eng-card reveal"><span class="k">Product</span><h3>Shaped by its user</h3><p>Designed in short loops with the volunteer who sends the emails. One calm screen with no wizards, and a manual option next to every automatic one.</p></div>
+    </div>
+    <div class="stack-row reveal">
+      <span>Vanilla JavaScript</span><span>HTML email</span><span>CSS</span><span>Node.js</span><span>Vercel Functions</span><span>Mailchimp Marketing API</span><span>node:test</span><span>Chrome DevTools Protocol</span>
+    </div>
+  </div>
+</section>
+
+<section class="principles">
+  <div class="wrap">
+    <span class="eyebrow reveal"><span class="dot"></span>Principles</span>
+    <div class="pr-grid">
+      <div class="pr reveal"><blockquote>Never invent a fact.</blockquote><p>An empty field is correct. A confident wrong date in front of hundreds of members is not. The parser only fills in what the caption actually says.</p></div>
+      <div class="pr reveal"><blockquote>A way out beats a clever guess.</blockquote><p>Captions come in every shape. Instead of an ever-growing set of rules, Simple mode and Customize let a person take over at any point.</p></div>
+      <div class="pr reveal"><blockquote>Calm, but never hidden.</blockquote><p>One screen and few controls. When testing showed Customize was hard to find, it moved into the main switch next to Simple and Smart.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <div class="final-card reveal">
+      <h2>Try it with a caption of your own.</h2>
+      <p>Built for Amriteswari Society Singapore, a volunteer-run non-profit, and designed and built end to end: product research, UX, front end, email rendering, API integration and tests.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="/">Open the studio <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn ghost" href="https://github.com/shyxxm/caption-to-email" target="_blank" rel="noopener">Read the code on GitHub</a>
+        <a class="btn ghost" href="/help.html">User guide</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Email Studio · Caption to Mailchimp</span>
+    <span><a href="/">Studio</a> · <a href="/help.html">Guide</a> · <a href="https://github.com/shyxxm/caption-to-email" target="_blank" rel="noopener">GitHub</a></span>
+  </div>
+</footer>
+
+<script src="/email-builder.js"></script>
+<script src="/caption-parser.js"></script>
+<script src="/email-prune.js"></script>
+<script src="/examples.js"></script>
+<script>
+(function(){
+  'use strict';
+  const EB = window.EmailBuilder, CP = window.CaptionParser, PR = window.EmailPrune;
+  const $ = id => document.getElementById(id);
+
+  // Reveal on scroll
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    entries.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -8% 0px' }) : null;
+  document.querySelectorAll('.reveal').forEach(el => io ? io.observe(el) : el.classList.add('in'));
+
+  // Palette gallery, from the app's own themes
+  const grid = $('pal-grid');
+  if (EB && grid){
+    EB.THEMES.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'pal';
+      const bands = document.createElement('div');
+      bands.className = 'bands';
+      [t.footerBg, t.accent, t.quoteBg, t.pageBg].forEach(c => {
+        const s = document.createElement('span');
+        s.style.background = c;
+        bands.appendChild(s);
+      });
+      const name = document.createElement('p');
+      name.textContent = t.name;
+      card.append(bands, name);
+      grid.appendChild(card);
+    });
+  }
+
+  // Live demo
+  if (!EB || !CP) return;
+  const examples = ['D', 'E', 'A', 'C'].map(id => (window.EXAMPLES || []).find(e => e.id === id)).filter(Boolean);
+  const labels = { D: 'Full post', E: 'WhatsApp', A: 'Emoji-led', C: 'Minimal' };
+  const PROV = { caption: ['caption', 'from the caption'], 'caption-normalised': ['tidied', 'tidied up'], lookup: ['lookup', 'known venue'], derived: ['derived', 'assembled'] };
+  const FIELDS = [['title', 'Event'], ['date', 'Date'], ['time', 'Time'], ['venue', 'Venue'], ['ctaUrl', 'Register'], ['streamUrl', 'Livestream']];
+  let themeId = null, picked = false;
+
+  const ta = $('demo-caption');
+  const chips = $('demo-examples');
+  examples.forEach((ex, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip';
+    b.textContent = labels[ex.id] || ex.name;
+    b.setAttribute('aria-pressed', String(i === 0));
+    b.onclick = () => {
+      chips.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-pressed', String(c === b)));
+      ta.value = ex.caption;
+      picked = false;
+      render();
+    };
+    chips.appendChild(b);
+  });
+
+  const pals = $('demo-palettes');
+  EB.THEMES.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sw';
+    b.title = t.name;
+    b.setAttribute('aria-label', t.name);
+    b.style.background = 'linear-gradient(135deg,' + t.accent + ' 50%,' + t.ink + ' 50%)';
+    b.dataset.id = t.id;
+    b.onclick = () => { themeId = t.id; picked = true; render(); };
+    pals.appendChild(b);
+  });
+
+  function esc(x){ return String(x || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function poster(t, title, date){
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + t.accent + '"/><stop offset="1" stop-color="' + t.footerBg + '"/></linearGradient>' +
+      '<radialGradient id="r" cx=".78" cy=".25" r=".6"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>' +
+      '<rect width="1200" height="760" fill="url(#g)"/><rect width="1200" height="760" fill="url(#r)"/>' +
+      '<circle cx="960" cy="190" r="120" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/><circle cx="960" cy="190" r="170" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="2"/>' +
+      '<text x="90" y="430" font-family="Georgia, serif" font-size="92" fill="#fff">' + esc(String(title || 'Your event').slice(0, 26)) + '</text>' +
+      '<text x="94" y="510" font-family="Helvetica, Arial, sans-serif" font-size="30" letter-spacing="6" fill="#fff" fill-opacity=".85">' + esc(String(date || '').toUpperCase().slice(0, 40)) + '</text>' +
+      '</svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  function render(){
+    const r = CP.parseCaption(ta.value, {});
+    if (!picked) themeId = r.themeId || EB.THEMES[0].id;
+    pals.querySelectorAll('.sw').forEach(s => s.setAttribute('aria-pressed', String(s.dataset.id === themeId)));
+    const theme = EB.THEMES.find(t => t.id === themeId) || EB.THEMES[0];
+    const content = Object.assign({}, r.fields, { layout: r.fields.layout === 'event' ? 'event-editorial' : r.fields.layout, documents: [] });
+    // The demo has no hosted poster, so it draws one from the caption's own
+    // title and date in the palette's colours. Demo only; the studio uses
+    // the real poster.
+    if (!content.posterUrl) content.posterUrl = poster(theme, content.title, content.date);
+    let html = EB.buildEmail(theme, content);
+    if (PR && PR.pruneEmptyBlocks) html = PR.pruneEmptyBlocks(html, content);
+    $('demo-frame').srcdoc = html;
+    $('demo-subject').textContent = (r.subjects && r.subjects[0]) || r.fields.title || 'Your subject line';
+    $('demo-preheader').textContent = r.fields.preheader || '';
+
+    const found = $('demo-found');
+    found.replaceChildren();
+    FIELDS.forEach(([key, label]) => {
+      const v = String(r.fields[key] || '').trim();
+      const p = PROV[(r.provenance || {})[key]] || ['missing', 'not in caption'];
+      const dt = document.createElement('dt'); dt.textContent = label;
+      const dd = document.createElement('dd'); dd.textContent = v ? v.replace(/^https?:\/\//, '') : '—'; dd.title = v;
+      const tag = document.createElement('span'); tag.className = 'tag ' + (v ? p[0] : 'missing'); tag.textContent = v ? p[1] : 'left empty';
+      found.append(dt, dd, tag);
+    });
+  }
+
+  let timer;
+  ta.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 180); });
+  if (examples[0]){ ta.value = examples[0].caption; render(); }
+})();
+</script>
+</body>
+</html>
